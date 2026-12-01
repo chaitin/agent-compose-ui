@@ -1,0 +1,65 @@
+name: Release
+
+# Publishes a GitHub Release for every version tag. The Docker image for the
+# same tag is built by images.yml; this workflow only records the release.
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing version tag to publish a release for (e.g. v2612.1.0)
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Publish GitHub release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+          IMAGE: docker.io/chaitin/agent-compose-ui
+        run: |
+          set -euo pipefail
+
+          if [[ ! "$TAG" =~ ^v[0-9] ]]; then
+            echo "::error::$TAG is not a version tag"
+            exit 1
+          fi
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG already exists; nothing to do."
+            exit 0
+          fi
+
+          args=(--verify-tag --title "$TAG" --generate-notes)
+
+          # Compare against the previous stable version tag rather than the
+          # latest GitHub Release, since some past versions only have a tag.
+          previous=$(git tag --list 'v*' --sort=-v:refname \
+            | awk -v tag="$TAG" 'found && !/-/ { print; exit } $0 == tag { found = 1 }')
+          if [[ -n "$previous" ]]; then
+            args+=(--notes-start-tag "$previous")
+          fi
+
+          # Tags such as v2612.1.0-rc.1 are published as pre-releases.
+          if [[ "$TAG" == *-* ]]; then
+            args+=(--prerelease)
+          fi
+
+          gh release create "$TAG" "${args[@]}" \
+            --notes "Docker image: \`$IMAGE:$TAG\`"
