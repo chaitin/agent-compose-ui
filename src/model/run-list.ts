@@ -169,10 +169,15 @@ export function groupRunsByDay(runs: RunSummary[], now: number): RunDayGroup[] {
 export type RunActivity = {
   id: string;
   at: string;
-  kind: 'input' | 'reply' | 'tool' | 'status';
+  kind: 'input' | 'reply' | 'reasoning' | 'tool' | 'error' | 'status';
   text: string;
+  /** text 是界面自带的中文文案，展示时需要翻译；来自后端的文本不翻译。 */
+  translate?: boolean;
+  /** 展开后显示的内容，如工具的输出。 */
+  detail?: string;
   failed: boolean;
-  exitCode: number;
+  /** 后端报告了退出码时才有。 */
+  exitCode?: number;
 };
 
 const ACTIVITY_KIND: Partial<Record<RunEventKind, RunActivity['kind']>> = {
@@ -185,11 +190,13 @@ const ACTIVITY_KIND: Partial<Record<RunEventKind, RunActivity['kind']>> = {
 export const RUN_ACTIVITY_LABEL: Record<RunActivity['kind'], string> = {
   input: '输入',
   reply: '回复',
+  reasoning: '推理',
   tool: '工具',
+  error: '错误',
   status: '状态',
 };
 
-/** RunEvent → 活动行。失败只看 exit_code，不看文本。 */
+/** 没有结构化日志的旧运行：RunEvent → 活动行。失败只看 exit_code，不看文本。 */
 export function runActivities(events: RunEvent[]): RunActivity[] {
   return events.map((event) => ({
     id: event.id,

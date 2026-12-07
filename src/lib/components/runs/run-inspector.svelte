@@ -5,6 +5,7 @@
   import CopyableText from '$lib/components/copyable-text.svelte';
   import { t } from '$lib/i18n.svelte';
   import RunActivityList from './run-activity-list.svelte';
+  import RunLogFacts from './run-log-facts.svelte';
   import RunHistoryStrip from './run-history-strip.svelte';
   import type { RunDetail, RunSummary } from '../../../gen/agentcompose/v2/agentcompose_pb.js';
   import {
@@ -60,6 +61,7 @@
       <span class="text-faint">·</span><Timestamp value={runStartedAt(run)} />
       <span class="text-faint">·</span><span>{runSourceLabel(run.source)}{trigger ? ` · ${trigger}` : ''}</span>
     </div>
+    <RunLogFacts class="mt-1.5 text-xs text-muted-foreground" summary={run.logSummary} />
     <div class="mt-3 flex gap-1.5">
       <Button size="sm" onclick={onOpen}>{t('打开详情')}</Button>
       {#if run.sandboxId}<Button size="sm" variant="outline" onclick={onTerminal}>{t('终端')}</Button>{/if}
