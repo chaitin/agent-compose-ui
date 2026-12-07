@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { debounce, liveEvents, type LiveNotice } from '$lib/live-events.svelte';
   import { SvelteURLSearchParams } from 'svelte/reactivity';
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
@@ -78,10 +79,72 @@
   const executing = $derived(executionsPending ? pinned : pinned.filter((item) => executionOf(item.id)?.running));
   const idle = $derived(executionsPending ? [] : pinned.filter((item) => !executionOf(item.id)?.running));
 
+  /** 实时通知攒一会儿再刷新：一次执行会连着发 sandbox、运行、自动化好几条通知。 */
+  const LIVE_REFRESH_DEBOUNCE_MS = 1_500;
+  /** 通知里提到的 sandbox；为 null 时表示可能漏了通知，整页都要重查。 */
+  let changedSandboxIds: string[] | null = [];
+  /** 离开页面后，还在路上的实时刷新不再写状态（applyPage 会改地址栏）。 */
+  let disposed = false;
+
   onMount(() => {
     void start();
     void loadProjectAgents();
+    const refreshSoon = debounce(() => void refreshLive(), LIVE_REFRESH_DEBOUNCE_MS);
+    const unsubscribe = liveEvents.subscribe({
+      onNotice: (notice) => {
+        if (noteChange(notice)) refreshSoon();
+      },
+      onResync: () => {
+        changedSandboxIds = null;
+        refreshSoon();
+      },
+    });
+    const onVisible = () => {
+      if (!document.hidden && (changedSandboxIds === null || changedSandboxIds.length)) refreshSoon();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      disposed = true;
+      unsubscribe();
+      refreshSoon.cancel();
+      document.removeEventListener('visibilitychange', onVisible);
+    };
   });
+
+  /** 记下通知里变了的 sandbox；与当前项目无关或没有 sandbox 的通知不影响这个列表。 */
+  function noteChange(notice: LiveNotice): boolean {
+    if (notice.type === 'scheduler.updated') return false;
+    if (projectId && notice.project_id && notice.project_id !== projectId) return false;
+    const ids = notice.sandbox_ids ?? [];
+    if (!ids.length) return false;
+    if (changedSandboxIds) changedSandboxIds.push(...ids);
+    return true;
+  }
+
+  /**
+   * 按通知刷新：重取这一页（加入或离开列表的 sandbox），再重查变了的 sandbox 的执行情况。
+   * 不清空已有的统计，免得整页闪成「加载中」。
+   */
+  async function refreshLive(): Promise<void> {
+    if (disposed || document.hidden) return;
+    if (loading || refreshing) {
+      window.setTimeout(() => void refreshLive(), LIVE_REFRESH_DEBOUNCE_MS);
+      return;
+    }
+    const changed = changedSandboxIds;
+    changedSandboxIds = [];
+    try {
+      const response = await loadPage(!status && offset === 0);
+      if (disposed) return;
+      applyPage(response);
+      const visible = [...response.running, ...response.sessions];
+      await loadActivity(visible);
+      const stale = changed ? visible.filter((item) => changed.includes(item.id)) : visible;
+      if (stale.length) await reloadActivity(stale);
+    } catch {
+      // 实时刷新失败不打断浏览；下一条通知或手动刷新再试。
+    }
+  }
 
   /** 地址栏没有指定项目时，要先知道第一个项目是谁才能查列表。 */
   async function start(): Promise<void> {
@@ -146,12 +209,7 @@
     try {
       const response = await loadPage(!status && offset === 0);
       const running = response.running;
-      sandboxes = response.sessions;
-      runningSandboxes = running;
-      total = response.totalCount;
-      agentScanTruncated = response.truncated;
-      now = Date.now();
-      syncURL();
+      applyPage(response);
       // 手动刷新时重新统计；翻页时沿用已经查过的 sandbox。
       if (background) {
         runStats = {};
@@ -165,6 +223,33 @@
       loading = false;
       refreshing = false;
     }
+  }
+
+  function applyPage(response: Awaited<ReturnType<typeof loadPage>>): void {
+    sandboxes = response.sessions;
+    runningSandboxes = response.running;
+    total = response.totalCount;
+    agentScanTruncated = response.truncated;
+    now = Date.now();
+    syncURL();
+  }
+
+  /** 重查已经查过的 sandbox：查到新结果才替换，旧结果在此之前保持显示。 */
+  async function reloadActivity(items: SandboxContext[]): Promise<void> {
+    const found = await listSandboxActivity(
+      items.map((item) => ({ sandboxId: item.id, projectId: item.projectId })),
+    ).catch(() => null);
+    if (found) {
+      tasks = { ...tasks, ...Object.fromEntries(items.map((item) => [item.id, found.tasks.get(item.id) ?? null])) };
+      automationRuns = {
+        ...automationRuns,
+        ...Object.fromEntries(items.map((item) => [item.id, found.executions.get(item.id) ?? null])),
+      };
+    }
+    await loadRunStats(
+      items.filter((item) => !automationRuns[item.id]),
+      true,
+    );
   }
 
   /** 后端没有批量接口，只能每个 sandbox 查一次；限制并发，避免一页 50 个请求同时打到 daemon。 */
@@ -186,8 +271,8 @@
     await loadRunStats(items.filter((item) => !automationRuns[item.id]));
   }
 
-  async function loadRunStats(items: SandboxContext[]): Promise<void> {
-    const queue = items.filter((item) => !runStats[item.id]);
+  async function loadRunStats(items: SandboxContext[], reload = false): Promise<void> {
+    const queue = reload ? [...items] : items.filter((item) => !runStats[item.id]);
     const worker = async (): Promise<void> => {
       for (let item = queue.shift(); item; item = queue.shift()) {
         const id = item.id;

@@ -28,7 +28,7 @@ export function conversationTurns(cells: SandboxHistoryCell[]): ConversationTurn
   for (const cell of cells) {
     if (cell.type !== CellType.AGENT) continue;
     // Runs without semantic message history may expose raw log fallback cells. They belong in Run logs, not chat.
-    if (cell.stopReason === '旧运行：仅日志记录' && !cell.source) continue;
+    if (cell.logFallback && !cell.source) continue;
     const runId = cell.runId?.trim() ?? '';
     let turn = runId ? byRunId.get(runId) : undefined;
     if (!turn) {

@@ -1,9 +1,14 @@
 import {
   RunEventKind,
+  RunMessageRole,
+  RunStatus,
   type RunEvent,
+  type RunMessage,
+  type RunSummary,
   type Sandbox,
   type WatchSandboxResponse,
 } from '../gen/agentcompose/v2/agentcompose_pb.js';
+import { isUnimplemented } from './run-log';
 import { runClient, sandboxClient } from './client';
 import { presentAgentOutput } from '../model/agent-output';
 import { timestampToISOString as timestampString } from '../model/timestamps';
@@ -52,6 +57,8 @@ export type SandboxHistoryCell = {
   agentSessionId: string;
   stopReason: string;
   running: boolean;
+  /** 没有消息记录的运行，用它日志的末尾代替；只用于对话的兜底，不进运行日志。 */
+  logFallback?: boolean;
 };
 export type SandboxHistoryEvent = { id: string; type: string; level: string; message: string; createdAt: string };
 export type SandboxRunTarget = { projectId: string; agentName: string };
@@ -160,7 +167,20 @@ export async function listWorkSessionEvents(id: string): Promise<WorkSessionEven
   return (await workSessionHistory(id)).events;
 }
 
+/**
+ * 已弃用的 ListSandboxRunEvents，只给没有结构化运行日志的运行补充活动和状态。
+ * daemon 支持 ListRunMessages 时，结构化日志的文本视图已经包含工具调用与错误；
+ * 只有 sandbox 里还有早于运行日志的已结束运行（没有 log_summary）时才需要读。
+ */
 export async function listSandboxExecutionEvents(id: string): Promise<RunEvent[]> {
+  if (await runMessagesSupport(id)) {
+    const runs = await runsForSandbox(id);
+    if (!runs.some(predatesRunLog)) return [];
+  }
+  return listSandboxRunEventsPages(id);
+}
+
+async function listSandboxRunEventsPages(id: string): Promise<RunEvent[]> {
   const events: RunEvent[] = [];
   let offset = 0;
   for (;;) {
@@ -170,6 +190,53 @@ export async function listSandboxExecutionEvents(id: string): Promise<RunEvent[]
     offset += response.events.length;
   }
   return events;
+}
+
+function predatesRunLog(run: RunSummary): boolean {
+  const finished = run.status !== RunStatus.PENDING && run.status !== RunStatus.RUNNING;
+  return finished && !run.logSummary;
+}
+
+/** 首次遇到不支持 ListRunMessages 的 daemon 后记住结果，之后直接走旧接口。 */
+let runMessagesSupported: boolean | undefined;
+
+let runMessagesProbe: Promise<boolean> | undefined;
+
+/**
+ * 还不知道 daemon 是否支持 ListRunMessages 时，先用只取一条的请求探一次（整个页面只探一次）。
+ * 不能等对话历史来判断：两者同时加载，旧 daemon 上正在跑的运行会因此拿不到活动。
+ */
+function runMessagesSupport(sandboxId: string): Promise<boolean> {
+  if (runMessagesSupported !== undefined) return Promise.resolve(runMessagesSupported);
+  runMessagesProbe ??= runClient.listRunMessages({ sandboxId, limit: 1 }).then(
+    () => (runMessagesSupported = true),
+    (cause: unknown) => {
+      runMessagesProbe = undefined;
+      if (!isUnimplemented(cause)) throw cause;
+      return (runMessagesSupported = false);
+    },
+  );
+  return runMessagesProbe;
+}
+
+/** sandbox 里所有运行的对话消息；daemon 不支持 ListRunMessages 时返回 null。 */
+async function listSandboxMessages(id: string): Promise<RunMessage[] | null> {
+  if (runMessagesSupported === false) return null;
+  const messages: RunMessage[] = [];
+  let pageToken = '';
+  try {
+    do {
+      const response = await runClient.listRunMessages({ sandboxId: id, limit: 500, pageToken });
+      messages.push(...response.messages);
+      pageToken = response.nextPageToken;
+    } while (pageToken);
+  } catch (cause) {
+    if (!isUnimplemented(cause)) throw cause;
+    runMessagesSupported = false;
+    return null;
+  }
+  runMessagesSupported = true;
+  return messages;
 }
 
 function workSessionHistory(id: string): Promise<WorkSessionHistory> {
@@ -190,14 +257,73 @@ async function loadWorkSessionHistory(id: string): Promise<WorkSessionHistory> {
     return legacyHistory;
   }
   const firstV2RunAt = timestampString(runs[0].createdAt);
+  const messages = await listSandboxMessages(id);
+  const history = messages ? historyFromMessages(runs, messages) : await historyFromRunEvents(id, legacyHistory);
+  const { cells, events } = history;
+  for (const run of runs) {
+    if (!history.runIdsWithMessages.has(run.runId)) {
+      const cell = await logFallbackCell(run);
+      if (cell) cells.push(cell);
+    }
+  }
+  cells.push(...legacyHistory.cells.filter((cell) => isBeforeV2History(cell.createdAt, firstV2RunAt)));
+  events.push(...legacyHistory.events.filter((event) => isBeforeV2History(event.createdAt, firstV2RunAt)));
+  cells.sort((left, right) => left.createdAt.localeCompare(right.createdAt));
+  events.sort((left, right) => left.createdAt.localeCompare(right.createdAt));
+  return { cells, events };
+}
+
+type RunHistory = WorkSessionHistory & { runIdsWithMessages: Set<string> };
+
+/** ListRunMessages：消息本身只有文本；成败和退出码取自运行的结果（RunSummary）。 */
+function historyFromMessages(runs: SandboxRuns, messages: RunMessage[]): RunHistory {
+  const runById = new Map(runs.map((run) => [run.runId, run]));
   const cells: WorkSessionCell[] = [];
   const events: WorkSessionEvent[] = [];
-  const historyAvailableRunIds = new Set<string>();
+  const runIdsWithMessages = new Set<string>();
+  for (const message of messages) {
+    runIdsWithMessages.add(message.runId);
+    const run = runById.get(message.runId);
+    const user = message.role === RunMessageRole.USER;
+    const success = run ? run.status === RunStatus.SUCCEEDED : true;
+    cells.push({
+      id: message.id,
+      runId: message.runId,
+      source: user ? message.text : '',
+      output: user ? '' : presentAgentOutput(message.text),
+      type: CellType.AGENT,
+      exitCode: run?.exitCode ?? 0,
+      success,
+      createdAt: timestampString(message.createdAt),
+      agent: message.agent,
+      agentSessionId: '',
+      stopReason: success || message.stopReason === 'completed' ? '' : message.stopReason,
+      running: false,
+    });
+  }
+  for (const run of runs) {
+    if (run.status === RunStatus.PENDING || run.status === RunStatus.RUNNING) continue;
+    events.push({
+      id: `${run.runId}-status`,
+      type: 'run.status',
+      level: run.status === RunStatus.FAILED ? 'error' : 'info',
+      message: run.error || RunStatus[run.status].toLowerCase(),
+      createdAt: timestampString(run.completedAt || run.updatedAt),
+    });
+  }
+  return { cells, events, runIdsWithMessages };
+}
+
+/** 旧 daemon：从已弃用的 ListSandboxRunEvents 取消息和状态，并把旧 Sandbox 历史里的输出并回对应运行。 */
+async function historyFromRunEvents(id: string, legacyHistory: WorkSessionHistory): Promise<RunHistory> {
+  const cells: WorkSessionCell[] = [];
+  const events: WorkSessionEvent[] = [];
+  const runIdsWithMessages = new Set<string>();
   const runIdByLegacyCellId = new Map<string, string>();
   let offset = 0;
   for (;;) {
     const response = await runClient.listSandboxRunEvents({ sandboxId: id, limit: 500, offset });
-    for (const runId of response.historyAvailableRunIds) historyAvailableRunIds.add(runId);
+    for (const runId of response.historyAvailableRunIds) runIdsWithMessages.add(runId);
     for (const item of response.events) {
       if (item.kind === RunEventKind.USER_MESSAGE || item.kind === RunEventKind.AGENT_MESSAGE)
         cells.push({
@@ -230,40 +356,36 @@ async function loadWorkSessionHistory(id: string): Promise<WorkSessionHistory> {
     if (next >= response.total || response.events.length === 0) break;
     offset = next;
   }
-  for (const run of runs) {
-    if (!historyAvailableRunIds.has(run.runId)) {
-      // Conversation fallback only. The run-log view loads its own tail and must not reuse this 1000-line copy.
-      let logs = '';
-      for await (const chunk of runClient.followRunLogs({
-        runId: run.runId,
-        projectId: run.projectId,
-        follow: false,
-        tailLines: 1000,
-        tailSet: true,
-      }))
-        logs += chunk.data;
-      if (logs)
-        cells.push({
-          id: `${run.runId}-legacy-log`,
-          source: '',
-          output: logs,
-          type: CellType.AGENT,
-          exitCode: 0,
-          success: true,
-          createdAt: timestampString(run.createdAt),
-          agent: run.agentName,
-          agentSessionId: '',
-          stopReason: '旧运行：仅日志记录',
-          running: false,
-        });
-    }
-  }
   mergeLegacyRunOutputs(cells, legacyHistory.cells, runIdByLegacyCellId);
-  cells.push(...legacyHistory.cells.filter((cell) => isBeforeV2History(cell.createdAt, firstV2RunAt)));
-  events.push(...legacyHistory.events.filter((event) => isBeforeV2History(event.createdAt, firstV2RunAt)));
-  cells.sort((left, right) => left.createdAt.localeCompare(right.createdAt));
-  events.sort((left, right) => left.createdAt.localeCompare(right.createdAt));
-  return { cells, events };
+  return { cells, events, runIdsWithMessages };
+}
+
+/** 没有消息记录的运行：对话里用它日志的末尾 1000 行兜底。运行日志页签自己读日志，不复用这一份。 */
+async function logFallbackCell(run: SandboxRuns[number]): Promise<WorkSessionCell | undefined> {
+  let logs = '';
+  for await (const chunk of runClient.followRunLogs({
+    runId: run.runId,
+    projectId: run.projectId,
+    follow: false,
+    tailLines: 1000,
+    tailSet: true,
+  }))
+    logs += chunk.data;
+  if (!logs) return undefined;
+  return {
+    id: `${run.runId}-legacy-log`,
+    source: '',
+    output: logs,
+    type: CellType.AGENT,
+    exitCode: 0,
+    success: true,
+    createdAt: timestampString(run.createdAt),
+    agent: run.agentName,
+    agentSessionId: '',
+    stopReason: '旧运行：仅日志记录',
+    running: false,
+    logFallback: true,
+  };
 }
 
 function statusCellId(payloadJson: string): string {

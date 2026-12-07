@@ -7,22 +7,27 @@
   import EmptyState from '$lib/components/empty-state.svelte';
   import { navigate, router } from '$lib/router.svelte';
   import { t } from '$lib/i18n.svelte';
-  import { getRun, listRunActors, listRunEventsTail, listRunsPage, stopRun, type RunActor } from '../api/runs';
+  import { getRun, listRunActors, listRunsPage, stopRun, type RunActor } from '../api/runs';
+  import { activitiesWithOutcome, RunActivityFeed } from '$lib/run-activity-feed.svelte';
+  import { debounce, liveEvents } from '$lib/live-events.svelte';
   import { RunStatus, type RunDetail, type RunSummary } from '../gen/agentcompose/v2/agentcompose_pb.js';
   import {
     groupRunsByDay,
-    runActivities,
     runFilterFor,
     runListQueryFromSearch,
     runListQueryToSearch,
     RUN_STATUS_FILTERS,
-    type RunActivity,
     type RunListQuery,
     type RunStatusFilter,
   } from '../model/run-list';
 
   const PAGE_SIZE = 50;
   const REFRESH_MS = 15_000;
+  /** 收到实时通知时只按通知刷新，定时刷新退成兜底。 */
+  const LIVE_REFRESH_MS = 60_000;
+  const NOTICE_DEBOUNCE_MS = 400;
+  /** 通知说明运行状态变了，计数也跟着变：按通知刷新时计数最多每 5 秒重算一次。 */
+  const LIVE_COUNTS_REFRESH_MS = 5_000;
   /** 状态计数是 5 次 COUNT，比列表贵得多：只在打开和切换筛选时算，自动刷新时最多每分钟一次。 */
   const COUNTS_REFRESH_MS = 60_000;
   /** J/K 快速翻行时，停下来才加载检查器，翻过去的行不发请求。 */
@@ -41,7 +46,9 @@
 
   let selectedId = $state('');
   let detail = $state<RunDetail | null>(null);
-  let activities = $state<RunActivity[]>([]);
+  // 选中运行的最后几条活动：读结构化运行日志，运行中保持跟随，不随定时刷新重取。
+  let activityFeed = $state<RunActivityFeed | null>(null);
+  let activityStatus: RunStatus | undefined;
   let history = $state<RunSummary[]>([]);
   let inspectorLoading = $state(false);
   let wide = $state(true);
@@ -49,6 +56,9 @@
   let listVersion = 0;
   let inspectorVersion = 0;
   let countsAt = 0;
+  let refreshedAt = 0;
+  /** 页面在后台时收到的通知，回到前台再刷新。 */
+  let staleWhileHidden = false;
   let inspectorTimer = 0;
   /** 已经「加载更多」时不再整页替换列表，只探测是否有更新的运行。 */
   let newerAvailable = $state(false);
@@ -86,10 +96,27 @@
     syncWide();
     media.addEventListener('change', syncWide);
     void load();
-    const timer = window.setInterval(() => void refresh(), REFRESH_MS);
+    const timer = window.setInterval(() => {
+      if (!liveEvents.available || Date.now() - refreshedAt >= LIVE_REFRESH_MS) void refresh();
+    }, REFRESH_MS);
+    const refreshSoon = debounce(() => void refresh(LIVE_COUNTS_REFRESH_MS), NOTICE_DEBOUNCE_MS);
+    const unsubscribe = liveEvents.subscribe({
+      onNotice: (notice) => {
+        if (notice.type === 'run.status') refreshSoon();
+      },
+      onResync: refreshSoon,
+    });
+    const onVisible = () => {
+      if (!document.hidden && staleWhileHidden) refreshSoon();
+    };
+    document.addEventListener('visibilitychange', onVisible);
     return () => {
+      unsubscribe();
+      refreshSoon.cancel();
+      document.removeEventListener('visibilitychange', onVisible);
       window.clearInterval(timer);
       window.clearTimeout(inspectorTimer);
+      activityFeed?.stop();
       media.removeEventListener('change', syncWide);
     };
   });
@@ -129,6 +156,7 @@
       total = page.total;
       counts = nextCounts;
       countsAt = at;
+      refreshedAt = at;
       now = at;
       newerAvailable = false;
       if (!runs.some((run) => run.runId === selectedId)) select(runs[0]);
@@ -143,13 +171,19 @@
    * 定时刷新：只重取第一页列表（1 个请求）；计数到期才重算。
    * 用户已经加载了更多页时不替换列表，否则会丢掉已加载的内容，只提示有新运行。
    */
-  async function refresh(): Promise<void> {
-    if (loading || loadingMore || document.hidden) return;
+  async function refresh(countsInterval = COUNTS_REFRESH_MS): Promise<void> {
+    if (document.hidden) {
+      staleWhileHidden = true;
+      return;
+    }
+    if (loading || loadingMore) return;
+    staleWhileHidden = false;
+    refreshedAt = Date.now();
     const version = listVersion;
     const target = query;
     const at = Date.now();
     const paged = runs.length > PAGE_SIZE;
-    const countsDue = at - countsAt >= COUNTS_REFRESH_MS;
+    const countsDue = at - countsAt >= countsInterval;
     try {
       const [page, nextCounts] = await Promise.all([
         listRunsPage({ ...runFilterFor(target, at), limit: paged ? 1 : PAGE_SIZE }),
@@ -168,6 +202,7 @@
       total = page.total;
       now = at;
       const current = runs.find((run) => run.runId === selectedId);
+      if (current && wide && activityFeed) openActivityFeed(current);
       if (current?.status === RunStatus.RUNNING || current?.status === RunStatus.PENDING)
         void refreshLiveInspector(current);
     } catch {
@@ -201,7 +236,7 @@
     inspectorVersion += 1;
     if (!run || !wide) {
       detail = null;
-      activities = [];
+      closeActivityFeed();
       history = [];
       inspectorLoading = false;
       return;
@@ -213,32 +248,43 @@
   async function loadInspector(run: RunSummary): Promise<void> {
     const version = ++inspectorVersion;
     inspectorLoading = true;
-    if (detail?.summary?.runId !== run.runId) {
-      detail = null;
-      activities = [];
-    }
-    const [detailResult, eventsResult, historyResult] = await Promise.allSettled([
+    if (detail?.summary?.runId !== run.runId) detail = null;
+    openActivityFeed(run);
+    const [detailResult, historyResult] = await Promise.allSettled([
       getRun(run.runId),
-      listRunEventsTail(run.runId, INSPECTOR_EVENTS),
       listRunsPage({ projectId: run.projectId, agentName: run.agentName, limit: 24 }),
     ]);
     if (version !== inspectorVersion) return;
     detail = detailResult.status === 'fulfilled' ? detailResult.value : null;
-    activities = eventsResult.status === 'fulfilled' ? runActivities(eventsResult.value) : [];
     history = historyResult.status === 'fulfilled' ? historyResult.value.runs : [];
     inspectorLoading = false;
   }
 
-  /** 选中的运行还在跑时，随定时刷新更新详情和最后的活动；最近运行点阵不变，不重取。 */
+  /** 选中的运行还在跑时，随定时刷新更新详情；活动由跟随中的日志更新。 */
   async function refreshLiveInspector(run: RunSummary): Promise<void> {
     const version = inspectorVersion;
-    const [detailResult, eventsResult] = await Promise.allSettled([
-      getRun(run.runId),
-      listRunEventsTail(run.runId, INSPECTOR_EVENTS),
-    ]);
-    if (version !== inspectorVersion) return;
-    if (detailResult.status === 'fulfilled') detail = detailResult.value;
-    if (eventsResult.status === 'fulfilled') activities = runActivities(eventsResult.value);
+    try {
+      const next = await getRun(run.runId);
+      if (version === inspectorVersion) detail = next;
+    } catch {
+      // 下次定时刷新再试。
+    }
+  }
+
+  function openActivityFeed(run: RunSummary): void {
+    if (activityFeed?.runId === run.runId && activityStatus === run.status) return;
+    if (activityFeed?.runId !== run.runId) {
+      closeActivityFeed();
+      activityFeed = new RunActivityFeed(run.runId, run.projectId, INSPECTOR_EVENTS);
+    }
+    activityStatus = run.status;
+    void activityFeed?.start(run.status === RunStatus.RUNNING || run.status === RunStatus.PENDING);
+  }
+
+  function closeActivityFeed(): void {
+    activityFeed?.stop();
+    activityFeed = null;
+    activityStatus = undefined;
   }
 
   function choose(run: RunSummary): void {
@@ -340,7 +386,7 @@
         <RunInspector
           run={selected}
           {detail}
-          {activities}
+          activities={activitiesWithOutcome(activityFeed, selected)}
           {history}
           loading={inspectorLoading}
           onOpen={() => open(selected)}

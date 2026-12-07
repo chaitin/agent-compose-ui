@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import * as Tabs from '$lib/components/ui/tabs';
   import { Button } from '$lib/components/ui/button';
   import RunConversation from '$lib/components/run-conversation.svelte';
@@ -15,8 +15,11 @@
   import XtermView from '$lib/components/xterm-view.svelte';
   import { navigate, router, matchDetail } from '$lib/router.svelte';
   import { openInteractiveTerminal, type InteractiveTerminal } from '../api/exec';
-  import { getRun, listRunEvents, runStatusName, stopRun } from '../api/runs';
+  import { getRun, runStatusName, stopRun } from '../api/runs';
+  import { activitiesWithOutcome, RunActivityFeed } from '$lib/run-activity-feed.svelte';
+  import { liveEvents } from '$lib/live-events.svelte';
   import RunActivityList from '$lib/components/runs/run-activity-list.svelte';
+  import RunLogFacts from '$lib/components/runs/run-log-facts.svelte';
   import {
     getSandboxContext,
     listSandboxHistoryCells,
@@ -31,10 +34,8 @@
     runDuration,
     runSourceLabel,
     runStartedAt,
-    runActivities,
     runState,
     runTriggerDetail,
-    type RunActivity,
   } from '../model/run-list';
   import { compactIdentifier } from '../model/identifiers';
   import {
@@ -73,25 +74,26 @@
   let finalizedOperationId = '';
 
   const summary = $derived(detail?.summary);
-  // 运行事件（活动、状态、消息）只在打开「活动」页签时加载；运行中每次轮询到状态变化会重新取。
-  let activities = $state<RunActivity[]>([]);
-  let activitiesLoading = $state(false);
-  let activitiesFor = '';
+  // 活动只在打开「活动」页签时加载：读结构化运行日志，运行中保持跟随；状态变化时从读到的位置续读。
+  let activityFeed = $state<RunActivityFeed | null>(null);
+  let activityFeedFor = '';
 
   $effect(() => {
     if (tab !== 'activity' || !summary) return;
-    const key = `${summary.runId}:${summary.status}`;
-    if (key === activitiesFor) return;
-    activitiesFor = key;
-    const runId = summary.runId;
-    activitiesLoading = true;
-    listRunEvents(runId)
-      .then((events) => {
-        if (runId === summary?.runId) activities = runActivities(events);
-      })
-      .catch((cause) => (error = errorMessage(cause)))
-      .finally(() => (activitiesLoading = false));
+    const { runId: targetRunId, projectId, status } = summary;
+    untrack(() => openActivityFeed(targetRunId, projectId, status));
   });
+
+  function openActivityFeed(targetRunId: string, projectId: string, status: RunStatus): void {
+    const key = `${targetRunId}:${status}`;
+    if (key === activityFeedFor) return;
+    activityFeedFor = key;
+    if (activityFeed?.runId !== targetRunId) {
+      activityFeed?.stop();
+      activityFeed = new RunActivityFeed(targetRunId, projectId);
+    }
+    void activityFeed.start(isActiveRunStatus(status));
+  }
 
   const runStream = $derived(runStreams.forRun(runId));
   const sandboxStream = $derived(summary?.sandboxId ? runStreams.forSandbox(summary.sandboxId) : undefined);
@@ -117,10 +119,19 @@
   });
 
   onMount(() => {
+    // 这次运行的状态一变就重取，不必等下一次轮询。
+    const unsubscribe = liveEvents.subscribe({
+      onNotice: (notice) => {
+        if (notice.type === 'run.status' && notice.run_id === runId) pollNow();
+      },
+      onResync: pollNow,
+    });
     return () => {
+      unsubscribe();
       window.clearTimeout(statusPollTimer);
       terminalConnectionVersion += 1;
       terminal?.close();
+      activityFeed?.stop();
     };
   });
 
@@ -164,10 +175,18 @@
     }
   }
 
+  /** 有实时通知时，状态变化由通知触发重取，轮询只作兜底。 */
   function scheduleStatusPoll(targetRunId: string, version: number): void {
     window.clearTimeout(statusPollTimer);
     if (!isActiveRunStatus(detail?.summary?.status)) return;
-    statusPollTimer = window.setTimeout(() => void pollRunStatus(targetRunId, version), 1_000);
+    const delay = liveEvents.available ? 10_000 : 1_000;
+    statusPollTimer = window.setTimeout(() => void pollRunStatus(targetRunId, version), delay);
+  }
+
+  function pollNow(): void {
+    if (!detail?.summary || detail.summary.runId !== runId || !isActiveRunStatus(detail.summary.status)) return;
+    window.clearTimeout(statusPollTimer);
+    void pollRunStatus(runId, loadVersion);
   }
 
   async function pollRunStatus(targetRunId: string, version: number): Promise<void> {
@@ -368,6 +387,7 @@
               >{/if}
             <span>{t('开始')} <Timestamp class="text-foreground/80" value={runStartedAt(summary)} /></span>
             <span>{runSourceLabel(summary.source)}{trigger ? ` · ${trigger}` : ''}</span>
+            <RunLogFacts summary={summary.logSummary} />
             {#if detail?.imageRef}<span class="hidden truncate font-mono text-[11px] lg:inline"
                 >{detail.imageRef}{detail.driver ? ` · ${detail.driver}` : ''}</span
               >{/if}
@@ -433,9 +453,13 @@
             />{/if}
         </Tabs.Content>
         <Tabs.Content data-scroll-pane value="activity" class="mt-4 min-h-0 flex-1 overflow-y-auto pr-1">
-          {#if activitiesLoading && !activities.length}<p class="text-sm text-muted-foreground">
+          {#if activityFeed?.error}<p class="text-sm text-destructive">{activityFeed.error}</p>{/if}
+          {#if !activityFeed?.loaded}<p class="text-sm text-muted-foreground">
               {t('加载中…')}
-            </p>{:else if summary}<RunActivityList {activities} startedAt={runStartedAt(summary)} />{/if}
+            </p>{:else if summary}<RunActivityList
+              activities={activitiesWithOutcome(activityFeed, summary)}
+              startedAt={runStartedAt(summary)}
+            />{/if}
         </Tabs.Content>
         <Tabs.Content value="records" class="mt-4 min-h-0 flex-1 overflow-hidden">
           {#if summary?.sandboxId}<AgentRecordsPanel

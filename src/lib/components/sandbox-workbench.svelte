@@ -556,7 +556,7 @@
             {runs}
             {events}
             {activeStream}
-            legacyCells={historyCells.filter((cell) => !cell.runId && !cell.id.endsWith('-legacy-log'))}
+            legacyCells={historyCells.filter((cell) => !cell.runId && !cell.logFallback)}
             onError={(message) => (error = message)}
           />
         {:else}<RunLogViewer
