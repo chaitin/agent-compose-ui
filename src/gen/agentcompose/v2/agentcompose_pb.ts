@@ -5,6 +5,7 @@
 
 import type { BinaryReadOptions, FieldList, JsonReadOptions, JsonValue, PartialMessage, PlainMessage } from "@bufbuild/protobuf";
 import { Duration, Message, proto3, protoInt64, Timestamp } from "@bufbuild/protobuf";
+import { OperationEffect, OperationErrorReason } from "./errors_pb.js";
 
 /**
  * @generated from enum agentcompose.v2.ProjectValidationSeverity
@@ -528,6 +529,32 @@ proto3.util.setEnumType(ProjectAgentHealth, "agentcompose.v2.ProjectAgentHealth"
   { no: 0, name: "PROJECT_AGENT_HEALTH_UNSPECIFIED" },
   { no: 1, name: "PROJECT_AGENT_HEALTH_HEALTHY" },
   { no: 2, name: "PROJECT_AGENT_HEALTH_AT_RISK" },
+]);
+
+/**
+ * @generated from enum agentcompose.v2.RunMessageRole
+ */
+export enum RunMessageRole {
+  /**
+   * @generated from enum value: RUN_MESSAGE_ROLE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: RUN_MESSAGE_ROLE_USER = 1;
+   */
+  USER = 1,
+
+  /**
+   * @generated from enum value: RUN_MESSAGE_ROLE_AGENT = 2;
+   */
+  AGENT = 2,
+}
+// Retrieve enum metadata with: proto3.getEnumType(RunMessageRole)
+proto3.util.setEnumType(RunMessageRole, "agentcompose.v2.RunMessageRole", [
+  { no: 0, name: "RUN_MESSAGE_ROLE_UNSPECIFIED" },
+  { no: 1, name: "RUN_MESSAGE_ROLE_USER" },
+  { no: 2, name: "RUN_MESSAGE_ROLE_AGENT" },
 ]);
 
 /**
@@ -1131,6 +1158,41 @@ proto3.util.setEnumType(WorkspaceMode, "agentcompose.v2.WorkspaceMode", [
 ]);
 
 /**
+ * Bounds which Projects receive an event published from a Project: by a
+ * scheduler script (scheduler.event.publish) or by the Engine on the Project's
+ * behalf (agent-compose.* system topics). Webhook events are not published by a
+ * Project and reach subscribers in every Project under either scope.
+ *
+ * @generated from enum agentcompose.v2.EventDeliveryScope
+ */
+export enum EventDeliveryScope {
+  /**
+   * @generated from enum value: EVENT_DELIVERY_SCOPE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * Only subscribers in the publisher's own Project receive the event.
+   *
+   * @generated from enum value: EVENT_DELIVERY_SCOPE_PROJECT = 1;
+   */
+  PROJECT = 1,
+
+  /**
+   * Subscribers in every Project on the daemon receive the event.
+   *
+   * @generated from enum value: EVENT_DELIVERY_SCOPE_DAEMON = 2;
+   */
+  DAEMON = 2,
+}
+// Retrieve enum metadata with: proto3.getEnumType(EventDeliveryScope)
+proto3.util.setEnumType(EventDeliveryScope, "agentcompose.v2.EventDeliveryScope", [
+  { no: 0, name: "EVENT_DELIVERY_SCOPE_UNSPECIFIED" },
+  { no: 1, name: "EVENT_DELIVERY_SCOPE_PROJECT" },
+  { no: 2, name: "EVENT_DELIVERY_SCOPE_DAEMON" },
+]);
+
+/**
  * @generated from enum agentcompose.v2.SandboxWatchEventType
  */
 export enum SandboxWatchEventType {
@@ -1163,6 +1225,11 @@ export enum SandboxWatchEventType {
    * @generated from enum value: SANDBOX_WATCH_EVENT_TYPE_EVENT_ADDED = 5;
    */
   EVENT_ADDED = 5,
+
+  /**
+   * @generated from enum value: SANDBOX_WATCH_EVENT_TYPE_SANDBOX_REMOVED = 6;
+   */
+  SANDBOX_REMOVED = 6,
 }
 // Retrieve enum metadata with: proto3.getEnumType(SandboxWatchEventType)
 proto3.util.setEnumType(SandboxWatchEventType, "agentcompose.v2.SandboxWatchEventType", [
@@ -1172,6 +1239,7 @@ proto3.util.setEnumType(SandboxWatchEventType, "agentcompose.v2.SandboxWatchEven
   { no: 3, name: "SANDBOX_WATCH_EVENT_TYPE_CELL_OUTPUT" },
   { no: 4, name: "SANDBOX_WATCH_EVENT_TYPE_CELL_COMPLETED" },
   { no: 5, name: "SANDBOX_WATCH_EVENT_TYPE_EVENT_ADDED" },
+  { no: 6, name: "SANDBOX_WATCH_EVENT_TYPE_SANDBOX_REMOVED" },
 ]);
 
 /**
@@ -1205,6 +1273,67 @@ proto3.util.setEnumType(LLMProviderAuth, "agentcompose.v2.LLMProviderAuth", [
   { no: 0, name: "LLM_PROVIDER_AUTH_UNSPECIFIED" },
   { no: 1, name: "LLM_PROVIDER_AUTH_X_API_KEY" },
   { no: 2, name: "LLM_PROVIDER_AUTH_BEARER" },
+]);
+
+/**
+ * @generated from enum agentcompose.v2.RunHistoryKind
+ */
+export enum RunHistoryKind {
+  /**
+   * @generated from enum value: RUN_HISTORY_KIND_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: RUN_HISTORY_KIND_RUN = 1;
+   */
+  RUN = 1,
+
+  /**
+   * @generated from enum value: RUN_HISTORY_KIND_SCHEDULER_RUN = 2;
+   */
+  SCHEDULER_RUN = 2,
+}
+// Retrieve enum metadata with: proto3.getEnumType(RunHistoryKind)
+proto3.util.setEnumType(RunHistoryKind, "agentcompose.v2.RunHistoryKind", [
+  { no: 0, name: "RUN_HISTORY_KIND_UNSPECIFIED" },
+  { no: 1, name: "RUN_HISTORY_KIND_RUN" },
+  { no: 2, name: "RUN_HISTORY_KIND_SCHEDULER_RUN" },
+]);
+
+/**
+ * EventSeverity classifies an observation event. A subscription can require
+ * at least a given severity.
+ *
+ * @generated from enum agentcompose.v2.EventSeverity
+ */
+export enum EventSeverity {
+  /**
+   * @generated from enum value: EVENT_SEVERITY_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: EVENT_SEVERITY_INFO = 1;
+   */
+  INFO = 1,
+
+  /**
+   * @generated from enum value: EVENT_SEVERITY_WARNING = 2;
+   */
+  WARNING = 2,
+
+  /**
+   * @generated from enum value: EVENT_SEVERITY_ERROR = 3;
+   */
+  ERROR = 3,
+}
+// Retrieve enum metadata with: proto3.getEnumType(EventSeverity)
+proto3.util.setEnumType(EventSeverity, "agentcompose.v2.EventSeverity", [
+  { no: 0, name: "EVENT_SEVERITY_UNSPECIFIED" },
+  { no: 1, name: "EVENT_SEVERITY_INFO" },
+  { no: 2, name: "EVENT_SEVERITY_WARNING" },
+  { no: 3, name: "EVENT_SEVERITY_ERROR" },
 ]);
 
 /**
@@ -1280,6 +1409,14 @@ export class ValidateProjectResponse extends Message<ValidateProjectResponse> {
    */
   specHash = "";
 
+  /**
+   * Same account as ApplyProjectResponse.network_policies, so `config`-style
+   * admission checks answer what will be enforced without applying anything.
+   *
+   * @generated from field: repeated agentcompose.v2.AgentNetworkPolicyReport network_policies = 4;
+   */
+  networkPolicies: AgentNetworkPolicyReport[] = [];
+
   constructor(data?: PartialMessage<ValidateProjectResponse>) {
     super();
     proto3.util.initPartial(data, this);
@@ -1291,6 +1428,7 @@ export class ValidateProjectResponse extends Message<ValidateProjectResponse> {
     { no: 1, name: "valid", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
     { no: 2, name: "issues", kind: "message", T: ProjectValidationIssue, repeated: true },
     { no: 3, name: "spec_hash", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 4, name: "network_policies", kind: "message", T: AgentNetworkPolicyReport, repeated: true },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ValidateProjectResponse {
@@ -1413,6 +1551,26 @@ export class ApplyProjectResponse extends Message<ApplyProjectResponse> {
    */
   unchanged = false;
 
+  /**
+   * Per-agent account of the declared outbound network policy and the mechanism
+   * that will apply it, computed by the daemon because only it knows which
+   * drivers it compiled, whether its forward proxy can reach a sandbox, and the
+   * deployment's EGRESS_UNENFORCEABLE_POLICY. Agents that declared no policy are
+   * omitted: undeclared is not deny, so there is nothing to enforce or report.
+   *
+   * @generated from field: repeated agentcompose.v2.AgentNetworkPolicyReport network_policies = 7;
+   */
+  networkPolicies: AgentNetworkPolicyReport[] = [];
+
+  /**
+   * Meaningful only when applied is false. UNSPECIFIED means the daemon did
+   * not classify the outcome, which clients must treat as UNKNOWN. Successful
+   * responses keep it UNSPECIFIED.
+   *
+   * @generated from field: agentcompose.v2.OperationEffect effect = 8;
+   */
+  effect = OperationEffect.UNSPECIFIED;
+
   constructor(data?: PartialMessage<ApplyProjectResponse>) {
     super();
     proto3.util.initPartial(data, this);
@@ -1427,6 +1585,8 @@ export class ApplyProjectResponse extends Message<ApplyProjectResponse> {
     { no: 4, name: "issues", kind: "message", T: ProjectValidationIssue, repeated: true },
     { no: 5, name: "applied", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
     { no: 6, name: "unchanged", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+    { no: 7, name: "network_policies", kind: "message", T: AgentNetworkPolicyReport, repeated: true },
+    { no: 8, name: "effect", kind: "enum", T: proto3.getEnumType(OperationEffect) },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ApplyProjectResponse {
@@ -1443,6 +1603,362 @@ export class ApplyProjectResponse extends Message<ApplyProjectResponse> {
 
   static equals(a: ApplyProjectResponse | PlainMessage<ApplyProjectResponse> | undefined, b: ApplyProjectResponse | PlainMessage<ApplyProjectResponse> | undefined): boolean {
     return proto3.util.equals(ApplyProjectResponse, a, b);
+  }
+}
+
+/**
+ * AgentNetworkPolicyReport is one agent's declared outbound network policy and
+ * what the engine will actually do about it. It is derived from the same
+ * declaration the decision model is compiled from, so it cannot describe a
+ * mechanism the creation path would not install.
+ *
+ * @generated from message agentcompose.v2.AgentNetworkPolicyReport
+ */
+export class AgentNetworkPolicyReport extends Message<AgentNetworkPolicyReport> {
+  /**
+   * The project-local agent name the declaration belongs to.
+   *
+   * @generated from field: string agent = 1;
+   */
+  agent = "";
+
+  /**
+   * The resolved runtime driver the report was computed for.
+   *
+   * @generated from field: string driver = 2;
+   */
+  driver = "";
+
+  /**
+   * False when the agent declared no policy. Such an agent is omitted from the
+   * response, so a consumer can rely on this being true.
+   *
+   * @generated from field: bool declared = 3;
+   */
+  declared = false;
+
+  /**
+   * False when the declaration cannot refuse anything: an allow default with
+   * no denial. True for a deny default or any declared denial.
+   *
+   * @generated from field: bool restricts = 4;
+   */
+  restricts = false;
+
+  /**
+   * The compose mode applied to traffic no declared entry matches:
+   * "allow-all" or "deny-all".
+   *
+   * @generated from field: string default = 5;
+   */
+  default = "";
+
+  /**
+   * The declared allowances, in declaration order.
+   *
+   * @generated from field: repeated agentcompose.v2.DeclaredNetworkAllowance allow = 6;
+   */
+  allow: DeclaredNetworkAllowance[] = [];
+
+  /**
+   * The declared denials, in declaration order.
+   *
+   * @generated from field: repeated agentcompose.v2.DeclaredNetworkDenial deny = 13;
+   */
+  deny: DeclaredNetworkDenial[] = [];
+
+  /**
+   * Whether the engine's own forward proxy will apply the declaration instead
+   * of the driver.
+   *
+   * @generated from field: bool mediated = 7;
+   */
+  mediated = false;
+
+  /**
+   * Whether the effective mechanism applies the declaration.
+   *
+   * @generated from field: bool enforced = 8;
+   */
+  enforced = false;
+
+  /**
+   * The mechanism's strength: "none", "allowlist", or "denylist".
+   *
+   * @generated from field: string strength = 9;
+   */
+  strength = "";
+
+  /**
+   * The primary mechanism, for example "forward_proxy". It determines the
+   * reported strength.
+   *
+   * @generated from field: string mechanism = 10;
+   */
+  mechanism = "";
+
+  /**
+   * Every mechanism that applies at least part of the declaration, in
+   * driver-first order. When both the driver and the engine's forward proxy
+   * apply the declaration this lists both, instead of hiding the driver behind
+   * the proxy's label.
+   *
+   * @generated from field: repeated string mechanisms = 14;
+   */
+  mechanisms: string[] = [];
+
+  /**
+   * Material limits of the reported enforcement that do not make it
+   * unenforced, for example traffic that bypasses the forward proxy.
+   *
+   * @generated from field: repeated string limitations = 15;
+   */
+  limitations: string[] = [];
+
+  /**
+   * Path of the daemon-wide policy file the effective declaration was computed
+   * against. Empty when no daemon-wide policy is configured.
+   *
+   * @generated from field: string daemon_policy_source = 16;
+   */
+  daemonPolicySource = "";
+
+  /**
+   * SHA-256 of the daemon-wide policy file's bytes. Empty when no daemon-wide
+   * policy is configured.
+   *
+   * @generated from field: string daemon_policy_sha256 = 17;
+   */
+  daemonPolicySha256 = "";
+
+  /**
+   * The parts of the declaration the mechanism does not apply. Empty when it
+   * applies all of it.
+   *
+   * @generated from field: repeated string unapplied = 11;
+   */
+  unapplied: string[] = [];
+
+  /**
+   * What the operator must know when the declaration will not be enforced as
+   * written, including what the deployment's EGRESS_UNENFORCEABLE_POLICY does
+   * about it. Empty when it will be enforced.
+   *
+   * @generated from field: string warning = 12;
+   */
+  warning = "";
+
+  constructor(data?: PartialMessage<AgentNetworkPolicyReport>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "agentcompose.v2.AgentNetworkPolicyReport";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "agent", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "driver", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 3, name: "declared", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+    { no: 4, name: "restricts", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+    { no: 5, name: "default", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 6, name: "allow", kind: "message", T: DeclaredNetworkAllowance, repeated: true },
+    { no: 13, name: "deny", kind: "message", T: DeclaredNetworkDenial, repeated: true },
+    { no: 7, name: "mediated", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+    { no: 8, name: "enforced", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+    { no: 9, name: "strength", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 10, name: "mechanism", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 14, name: "mechanisms", kind: "scalar", T: 9 /* ScalarType.STRING */, repeated: true },
+    { no: 15, name: "limitations", kind: "scalar", T: 9 /* ScalarType.STRING */, repeated: true },
+    { no: 16, name: "daemon_policy_source", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 17, name: "daemon_policy_sha256", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 11, name: "unapplied", kind: "scalar", T: 9 /* ScalarType.STRING */, repeated: true },
+    { no: 12, name: "warning", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): AgentNetworkPolicyReport {
+    return new AgentNetworkPolicyReport().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): AgentNetworkPolicyReport {
+    return new AgentNetworkPolicyReport().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): AgentNetworkPolicyReport {
+    return new AgentNetworkPolicyReport().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: AgentNetworkPolicyReport | PlainMessage<AgentNetworkPolicyReport> | undefined, b: AgentNetworkPolicyReport | PlainMessage<AgentNetworkPolicyReport> | undefined): boolean {
+    return proto3.util.equals(AgentNetworkPolicyReport, a, b);
+  }
+}
+
+/**
+ * DeclaredNetworkAllowance is one declared allowance as it appears in a report.
+ *
+ * @generated from message agentcompose.v2.DeclaredNetworkAllowance
+ */
+export class DeclaredNetworkAllowance extends Message<DeclaredNetworkAllowance> {
+  /**
+   * The canonical host:port/* pattern.
+   *
+   * @generated from field: string endpoint = 1;
+   */
+  endpoint = "";
+
+  /**
+   * Deprecated: kept for wire compatibility with clients built before the entry
+   * protocol was removed. Reports never set it: entries match any protocol now,
+   * so no allowance is L7-inspected and the reported value is always false.
+   *
+   * @generated from field: bool inspectable = 2 [deprecated = true];
+   * @deprecated
+   */
+  inspectable = false;
+
+  /**
+   * The canonical CIDR ranges the name may resolve to. Empty when the
+   * declaration left the addresses unconstrained.
+   *
+   * @generated from field: repeated string allowed_ips = 3;
+   */
+  allowedIps: string[] = [];
+
+  /**
+   * Declaration layers that contributed the effective entry: "daemon" and/or
+   * "agent". Empty when provenance was not annotated.
+   *
+   * @generated from field: repeated string sources = 4;
+   */
+  sources: string[] = [];
+
+  /**
+   * The absolute executable paths this allowance is scoped to. Empty when the
+   * allowance is not scoped to a binary.
+   *
+   * @generated from field: repeated string binaries = 5;
+   */
+  binaries: string[] = [];
+
+  /**
+   * The declared per-entry enforcement: "enforce" when omitted or declared,
+   * "audit" when the allowance records a match without enforcing it.
+   *
+   * @generated from field: string enforcement = 6;
+   */
+  enforcement = "";
+
+  /**
+   * Optional L7 constraint echoed in the admission report.
+   *
+   * @generated from field: repeated string methods = 7;
+   */
+  methods: string[] = [];
+
+  /**
+   * @generated from field: repeated string paths = 8;
+   */
+  paths: string[] = [];
+
+  /**
+   * Header names the proxy injects into allowed requests; values are never
+   * exposed in the report.
+   *
+   * @generated from field: repeated string injected_headers = 9;
+   */
+  injectedHeaders: string[] = [];
+
+  constructor(data?: PartialMessage<DeclaredNetworkAllowance>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "agentcompose.v2.DeclaredNetworkAllowance";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "endpoint", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "inspectable", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+    { no: 3, name: "allowed_ips", kind: "scalar", T: 9 /* ScalarType.STRING */, repeated: true },
+    { no: 4, name: "sources", kind: "scalar", T: 9 /* ScalarType.STRING */, repeated: true },
+    { no: 5, name: "binaries", kind: "scalar", T: 9 /* ScalarType.STRING */, repeated: true },
+    { no: 6, name: "enforcement", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 7, name: "methods", kind: "scalar", T: 9 /* ScalarType.STRING */, repeated: true },
+    { no: 8, name: "paths", kind: "scalar", T: 9 /* ScalarType.STRING */, repeated: true },
+    { no: 9, name: "injected_headers", kind: "scalar", T: 9 /* ScalarType.STRING */, repeated: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): DeclaredNetworkAllowance {
+    return new DeclaredNetworkAllowance().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): DeclaredNetworkAllowance {
+    return new DeclaredNetworkAllowance().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): DeclaredNetworkAllowance {
+    return new DeclaredNetworkAllowance().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: DeclaredNetworkAllowance | PlainMessage<DeclaredNetworkAllowance> | undefined, b: DeclaredNetworkAllowance | PlainMessage<DeclaredNetworkAllowance> | undefined): boolean {
+    return proto3.util.equals(DeclaredNetworkAllowance, a, b);
+  }
+}
+
+/**
+ * DeclaredNetworkDenial is one declared refusal as it appears in a report.
+ *
+ * @generated from message agentcompose.v2.DeclaredNetworkDenial
+ */
+export class DeclaredNetworkDenial extends Message<DeclaredNetworkDenial> {
+  /**
+   * The canonical host:port/* pattern.
+   *
+   * @generated from field: string endpoint = 1;
+   */
+  endpoint = "";
+
+  /**
+   * Declaration layers that contributed the effective entry: "daemon" and/or
+   * "agent". Empty when provenance was not annotated.
+   *
+   * @generated from field: repeated string sources = 3;
+   */
+  sources: string[] = [];
+
+  /**
+   * The absolute executable paths this denial is scoped to. Empty when the
+   * denial is not scoped to a binary.
+   *
+   * @generated from field: repeated string binaries = 4;
+   */
+  binaries: string[] = [];
+
+  constructor(data?: PartialMessage<DeclaredNetworkDenial>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "agentcompose.v2.DeclaredNetworkDenial";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "endpoint", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 3, name: "sources", kind: "scalar", T: 9 /* ScalarType.STRING */, repeated: true },
+    { no: 4, name: "binaries", kind: "scalar", T: 9 /* ScalarType.STRING */, repeated: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): DeclaredNetworkDenial {
+    return new DeclaredNetworkDenial().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): DeclaredNetworkDenial {
+    return new DeclaredNetworkDenial().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): DeclaredNetworkDenial {
+    return new DeclaredNetworkDenial().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: DeclaredNetworkDenial | PlainMessage<DeclaredNetworkDenial> | undefined, b: DeclaredNetworkDenial | PlainMessage<DeclaredNetworkDenial> | undefined): boolean {
+    return proto3.util.equals(DeclaredNetworkDenial, a, b);
   }
 }
 
@@ -1761,6 +2277,20 @@ export class RemoveProjectResponse extends Message<RemoveProjectResponse> {
    */
   changes: ProjectChange[] = [];
 
+  /**
+   * Set only when a cleanup failure was tolerated: the schedulers were
+   * disabled and some sandboxes may remain, but the project record was not
+   * marked removed. UNSPECIFIED means no such failure was tolerated.
+   *
+   * @generated from field: agentcompose.v2.OperationEffect effect = 3;
+   */
+  effect = OperationEffect.UNSPECIFIED;
+
+  /**
+   * @generated from field: agentcompose.v2.OperationErrorReason reason = 4;
+   */
+  reason = OperationErrorReason.UNSPECIFIED;
+
   constructor(data?: PartialMessage<RemoveProjectResponse>) {
     super();
     proto3.util.initPartial(data, this);
@@ -1771,6 +2301,8 @@ export class RemoveProjectResponse extends Message<RemoveProjectResponse> {
   static readonly fields: FieldList = proto3.util.newFieldList(() => [
     { no: 1, name: "project", kind: "message", T: Project },
     { no: 2, name: "changes", kind: "message", T: ProjectChange, repeated: true },
+    { no: 3, name: "effect", kind: "enum", T: proto3.getEnumType(OperationEffect) },
+    { no: 4, name: "reason", kind: "enum", T: proto3.getEnumType(OperationErrorReason) },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): RemoveProjectResponse {
@@ -2956,6 +3488,9 @@ export class SchedulerEvent extends Message<SchedulerEvent> {
   level = "";
 
   /**
+   * Completed command output is a UTF-8 tail preview of at most 16 KiB,
+   * including a truncation marker. Read full output with FollowRunLogs.
+   *
    * @generated from field: string message = 4;
    */
   message = "";
@@ -3128,6 +3663,14 @@ export class ListProjectSchedulerEventsRequest extends Message<ListProjectSchedu
    */
   offset = 0;
 
+  /**
+   * Only events linked to this sandbox, such as the shell/exec cells
+   * scheduler runs ran in it.
+   *
+   * @generated from field: string sandbox_id = 7;
+   */
+  sandboxId = "";
+
   constructor(data?: PartialMessage<ListProjectSchedulerEventsRequest>) {
     super();
     proto3.util.initPartial(data, this);
@@ -3142,6 +3685,7 @@ export class ListProjectSchedulerEventsRequest extends Message<ListProjectSchedu
     { no: 4, name: "run_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
     { no: 5, name: "limit", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
     { no: 6, name: "offset", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
+    { no: 7, name: "sandbox_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ListProjectSchedulerEventsRequest {
@@ -4124,6 +4668,16 @@ export class SchedulerRun extends Message<SchedulerRun> {
    */
   sandboxIds: string[] = [];
 
+  /**
+   * Declared name of the run's trigger, resolved from the scheduler definition
+   * persisted with the project. Empty for script triggers, whose trigger id is
+   * already the registered name, and for runs whose trigger is no longer
+   * declared; clients fall back to trigger_id in both cases.
+   *
+   * @generated from field: string trigger_name = 18;
+   */
+  triggerName = "";
+
   constructor(data?: PartialMessage<SchedulerRun>) {
     super();
     proto3.util.initPartial(data, this);
@@ -4149,6 +4703,7 @@ export class SchedulerRun extends Message<SchedulerRun> {
     { no: 15, name: "source_script_sha256", kind: "scalar", T: 9 /* ScalarType.STRING */ },
     { no: 16, name: "artifacts_dir", kind: "scalar", T: 9 /* ScalarType.STRING */ },
     { no: 17, name: "sandbox_ids", kind: "scalar", T: 9 /* ScalarType.STRING */, repeated: true },
+    { no: 18, name: "trigger_name", kind: "scalar", T: 9 /* ScalarType.STRING */ },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): SchedulerRun {
@@ -4385,6 +4940,14 @@ export class ProjectValidationIssue extends Message<ProjectValidationIssue> {
    */
   message = "";
 
+  /**
+   * Required for severity ERROR; allowed to stay UNSPECIFIED for WARNING.
+   * Gives callers a stable machine-readable category without parsing message.
+   *
+   * @generated from field: agentcompose.v2.OperationErrorReason reason = 4;
+   */
+  reason = OperationErrorReason.UNSPECIFIED;
+
   constructor(data?: PartialMessage<ProjectValidationIssue>) {
     super();
     proto3.util.initPartial(data, this);
@@ -4396,6 +4959,7 @@ export class ProjectValidationIssue extends Message<ProjectValidationIssue> {
     { no: 1, name: "severity", kind: "enum", T: proto3.getEnumType(ProjectValidationSeverity) },
     { no: 2, name: "path", kind: "scalar", T: 9 /* ScalarType.STRING */ },
     { no: 3, name: "message", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 4, name: "reason", kind: "enum", T: proto3.getEnumType(OperationErrorReason) },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ProjectValidationIssue {
@@ -4754,6 +5318,25 @@ export class SandboxSpec extends Message<SandboxSpec> {
    */
   stoppedRuntimePolicy = "";
 
+  /**
+   * Declared outbound network policy. Absent means undeclared, and undeclared
+   * keeps the engine's existing behavior: unrestricted outbound access.
+   * Default-deny is a policy that takes effect only because this message is
+   * present; it is not an engine default (D3).
+   *
+   * @generated from field: agentcompose.v2.SandboxNetworkSpec network = 2;
+   */
+  network?: SandboxNetworkSpec;
+
+  /**
+   * Declared CPU and memory limits. Absent means undeclared, which keeps the
+   * driver's existing sizing: Docker and Kubernetes run unlimited, and the
+   * microVM drivers use the daemon's default VM size.
+   *
+   * @generated from field: agentcompose.v2.SandboxResourcesSpec resources = 3;
+   */
+  resources?: SandboxResourcesSpec;
+
   constructor(data?: PartialMessage<SandboxSpec>) {
     super();
     proto3.util.initPartial(data, this);
@@ -4763,6 +5346,8 @@ export class SandboxSpec extends Message<SandboxSpec> {
   static readonly typeName = "agentcompose.v2.SandboxSpec";
   static readonly fields: FieldList = proto3.util.newFieldList(() => [
     { no: 1, name: "stopped_runtime_policy", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "network", kind: "message", T: SandboxNetworkSpec },
+    { no: 3, name: "resources", kind: "message", T: SandboxResourcesSpec },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): SandboxSpec {
@@ -4779,6 +5364,301 @@ export class SandboxSpec extends Message<SandboxSpec> {
 
   static equals(a: SandboxSpec | PlainMessage<SandboxSpec> | undefined, b: SandboxSpec | PlainMessage<SandboxSpec> | undefined): boolean {
     return proto3.util.equals(SandboxSpec, a, b);
+  }
+}
+
+/**
+ * SandboxResourcesSpec is the declared CPU and memory limit of one agent's
+ * sandboxes, in the form the compose file authors it. The daemon normalizes it
+ * again, so the canonical units and validation stay defined in one place.
+ *
+ * @generated from message agentcompose.v2.SandboxResourcesSpec
+ */
+export class SandboxResourcesSpec extends Message<SandboxResourcesSpec> {
+  /**
+   * CPU limit in cores. Docker and Kubernetes accept fractions down to a
+   * thousandth of a core; BoxLite and Microsandbox accept whole cores only.
+   * Absent leaves CPU undeclared.
+   *
+   * @generated from field: optional double cpus = 1;
+   */
+  cpus?: number;
+
+  /**
+   * Memory limit as a whole number with a binary unit, such as "512Mi" or
+   * "4Gi". Empty leaves memory undeclared.
+   *
+   * @generated from field: string memory = 2;
+   */
+  memory = "";
+
+  constructor(data?: PartialMessage<SandboxResourcesSpec>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "agentcompose.v2.SandboxResourcesSpec";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "cpus", kind: "scalar", T: 1 /* ScalarType.DOUBLE */, opt: true },
+    { no: 2, name: "memory", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): SandboxResourcesSpec {
+    return new SandboxResourcesSpec().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): SandboxResourcesSpec {
+    return new SandboxResourcesSpec().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): SandboxResourcesSpec {
+    return new SandboxResourcesSpec().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: SandboxResourcesSpec | PlainMessage<SandboxResourcesSpec> | undefined, b: SandboxResourcesSpec | PlainMessage<SandboxResourcesSpec> | undefined): boolean {
+    return proto3.util.equals(SandboxResourcesSpec, a, b);
+  }
+}
+
+/**
+ * SandboxNetworkSpec is the declared outbound network policy for one agent's
+ * sandboxes. User-declarable only; the engine's own auto-allowed endpoints are
+ * engine-side policy entries and never appear here.
+ *
+ * @generated from message agentcompose.v2.SandboxNetworkSpec
+ */
+export class SandboxNetworkSpec extends Message<SandboxNetworkSpec> {
+  /**
+   * "allow-all" (the value an omitted default normalizes to) or "deny-all".
+   * "deny-all" is allowlist mode; "allow-all" is denylist mode. A denial wins
+   * over an allowance in either mode.
+   *
+   * @generated from field: string default = 1;
+   */
+  default = "";
+
+  /**
+   * Explicit allowances. Host patterns separate labels with "." and use "*"
+   * to match exactly one label.
+   *
+   * @generated from field: repeated agentcompose.v2.SandboxNetworkAllowSpec allow = 2;
+   */
+  allow: SandboxNetworkAllowSpec[] = [];
+
+  /**
+   * Explicit denials. They are applied before allowances, so a denial wins.
+   *
+   * @generated from field: repeated agentcompose.v2.SandboxNetworkDenySpec deny = 3;
+   */
+  deny: SandboxNetworkDenySpec[] = [];
+
+  constructor(data?: PartialMessage<SandboxNetworkSpec>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "agentcompose.v2.SandboxNetworkSpec";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "default", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "allow", kind: "message", T: SandboxNetworkAllowSpec, repeated: true },
+    { no: 3, name: "deny", kind: "message", T: SandboxNetworkDenySpec, repeated: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): SandboxNetworkSpec {
+    return new SandboxNetworkSpec().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): SandboxNetworkSpec {
+    return new SandboxNetworkSpec().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): SandboxNetworkSpec {
+    return new SandboxNetworkSpec().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: SandboxNetworkSpec | PlainMessage<SandboxNetworkSpec> | undefined, b: SandboxNetworkSpec | PlainMessage<SandboxNetworkSpec> | undefined): boolean {
+    return proto3.util.equals(SandboxNetworkSpec, a, b);
+  }
+}
+
+/**
+ * @generated from message agentcompose.v2.SandboxNetworkAllowSpec
+ */
+export class SandboxNetworkAllowSpec extends Message<SandboxNetworkAllowSpec> {
+  /**
+   * Required. A host name, a label-wise host pattern whose labels are separated
+   * by ".", an IPv4 or IPv6 literal, or an IPv4 or IPv6 CIDR range.
+   *
+   * @generated from field: string host = 1;
+   */
+  host = "";
+
+  /**
+   * The concrete destination port. A YAML declaration may use a "ports" list
+   * instead; normalization expands it into one message per port, so the wire
+   * representation always carries a single port here.
+   *
+   * @generated from field: int32 port = 2;
+   */
+  port = 0;
+
+  /**
+   * Deprecated: kept for wire compatibility with clients built before protocol
+   * matching was removed. Entries match any protocol now, and the daemon rejects
+   * a non-empty value so an old client cannot silently widen its declaration.
+   *
+   * @generated from field: string protocol = 3 [deprecated = true];
+   * @deprecated
+   */
+  protocol = "";
+
+  /**
+   * Optional. The IP addresses or CIDR ranges this entry's host may resolve to,
+   * canonicalized as CIDRs. Empty leaves the addresses unconstrained. It is
+   * part of the normalized spec the client hashes, so it must travel with the
+   * declaration rather than being rederived from the host.
+   *
+   * @generated from field: repeated string allowed_ips = 4;
+   */
+  allowedIps: string[] = [];
+
+  /**
+   * Optional. Absolute executable paths this allowance is scoped to. Empty
+   * leaves the allowance unscoped; an unknown request binary never satisfies a
+   * scoped allowance.
+   *
+   * @generated from field: repeated string binaries = 5;
+   */
+  binaries: string[] = [];
+
+  /**
+   * Optional. "enforce" (the omitted default) applies the allowance; "audit"
+   * records a match and allows the request without enforcing it.
+   *
+   * @generated from field: string enforcement = 6;
+   */
+  enforcement = "";
+
+  /**
+   * Optional. HTTP methods this allowance permits. Empty keeps the
+   * destination-only behavior. Requires L7 inspection.
+   *
+   * @generated from field: repeated string methods = 7;
+   */
+  methods: string[] = [];
+
+  /**
+   * Optional. Request paths this allowance permits, exact or prefix ending in
+   * "*". Empty keeps the destination-only behavior.
+   *
+   * @generated from field: repeated string paths = 8;
+   */
+  paths: string[] = [];
+
+  /**
+   * Optional. Header templates the proxy injects. Values reference daemon
+   * environment variables with ${NAME}; the guest never sees the value.
+   *
+   * @generated from field: map<string, string> inject_headers = 9;
+   */
+  injectHeaders: { [key: string]: string } = {};
+
+  constructor(data?: PartialMessage<SandboxNetworkAllowSpec>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "agentcompose.v2.SandboxNetworkAllowSpec";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "host", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "port", kind: "scalar", T: 5 /* ScalarType.INT32 */ },
+    { no: 3, name: "protocol", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 4, name: "allowed_ips", kind: "scalar", T: 9 /* ScalarType.STRING */, repeated: true },
+    { no: 5, name: "binaries", kind: "scalar", T: 9 /* ScalarType.STRING */, repeated: true },
+    { no: 6, name: "enforcement", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 7, name: "methods", kind: "scalar", T: 9 /* ScalarType.STRING */, repeated: true },
+    { no: 8, name: "paths", kind: "scalar", T: 9 /* ScalarType.STRING */, repeated: true },
+    { no: 9, name: "inject_headers", kind: "map", K: 9 /* ScalarType.STRING */, V: {kind: "scalar", T: 9 /* ScalarType.STRING */} },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): SandboxNetworkAllowSpec {
+    return new SandboxNetworkAllowSpec().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): SandboxNetworkAllowSpec {
+    return new SandboxNetworkAllowSpec().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): SandboxNetworkAllowSpec {
+    return new SandboxNetworkAllowSpec().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: SandboxNetworkAllowSpec | PlainMessage<SandboxNetworkAllowSpec> | undefined, b: SandboxNetworkAllowSpec | PlainMessage<SandboxNetworkAllowSpec> | undefined): boolean {
+    return proto3.util.equals(SandboxNetworkAllowSpec, a, b);
+  }
+}
+
+/**
+ * SandboxNetworkDenySpec is one declared refusal. It has no allowed_ips: a
+ * denial refuses the destination itself.
+ *
+ * @generated from message agentcompose.v2.SandboxNetworkDenySpec
+ */
+export class SandboxNetworkDenySpec extends Message<SandboxNetworkDenySpec> {
+  /**
+   * Required. A host name, a label-wise host pattern whose labels are separated
+   * by ".", an IPv4 or IPv6 literal, or an IPv4 or IPv6 CIDR range.
+   *
+   * @generated from field: string host = 1;
+   */
+  host = "";
+
+  /**
+   * The concrete destination port. A YAML declaration may use a "ports" list
+   * instead; normalization expands it into one message per port.
+   *
+   * @generated from field: int32 port = 2;
+   */
+  port = 0;
+
+  /**
+   * Optional. Absolute executable paths this denial is scoped to. Empty leaves
+   * the denial unscoped; an unknown request binary is still refused.
+   *
+   * @generated from field: repeated string binaries = 4;
+   */
+  binaries: string[] = [];
+
+  constructor(data?: PartialMessage<SandboxNetworkDenySpec>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "agentcompose.v2.SandboxNetworkDenySpec";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "host", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "port", kind: "scalar", T: 5 /* ScalarType.INT32 */ },
+    { no: 4, name: "binaries", kind: "scalar", T: 9 /* ScalarType.STRING */, repeated: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): SandboxNetworkDenySpec {
+    return new SandboxNetworkDenySpec().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): SandboxNetworkDenySpec {
+    return new SandboxNetworkDenySpec().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): SandboxNetworkDenySpec {
+    return new SandboxNetworkDenySpec().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: SandboxNetworkDenySpec | PlainMessage<SandboxNetworkDenySpec> | undefined, b: SandboxNetworkDenySpec | PlainMessage<SandboxNetworkDenySpec> | undefined): boolean {
+    return proto3.util.equals(SandboxNetworkDenySpec, a, b);
   }
 }
 
@@ -5471,6 +6351,14 @@ export class TriggerSpec extends Message<TriggerSpec> {
    */
   timezone = "";
 
+  /**
+   * Event triggers only. Unset or true appends the triggering event to the
+   * prompt as a <trigger-event> block; false sends the declared prompt as is.
+   *
+   * @generated from field: optional bool include_event = 10;
+   */
+  includeEvent?: boolean;
+
   constructor(data?: PartialMessage<TriggerSpec>) {
     super();
     proto3.util.initPartial(data, this);
@@ -5488,6 +6376,7 @@ export class TriggerSpec extends Message<TriggerSpec> {
     { no: 7, name: "prompt", kind: "scalar", T: 9 /* ScalarType.STRING */ },
     { no: 8, name: "sandbox_policy", kind: "enum", T: proto3.getEnumType(SchedulerSandboxPolicy) },
     { no: 9, name: "timezone", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 10, name: "include_event", kind: "scalar", T: 8 /* ScalarType.BOOL */, opt: true },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): TriggerSpec {
@@ -5874,6 +6763,23 @@ export class RunAgentRequest extends Message<RunAgentRequest> {
    */
   labels: { [key: string]: string } = {};
 
+  /**
+   * Ordered text and file input. A non-empty prompt is prepended as the first
+   * text part, so an existing caller can keep sending prompt and add files
+   * without changing what the model reads first. When input is empty the
+   * prompt alone is the turn. Files are materialized inside the sandbox
+   * workspace and their paths are appended to the prompt; no provider-specific
+   * multimodal handling is involved, and any file type is accepted up to the
+   * configured limits.
+   *
+   * The start frame of interactive prompt attach (AttachAgentRun, or
+   * StartAgentRun with interactive=true) accepts the same parts and applies the
+   * same prompt merge; later human turns use AttachHumanMessage.input.
+   *
+   * @generated from field: repeated agentcompose.v2.AgentInputPart input = 18;
+   */
+  input: AgentInputPart[] = [];
+
   constructor(data?: PartialMessage<RunAgentRequest>) {
     super();
     proto3.util.initPartial(data, this);
@@ -5899,6 +6805,7 @@ export class RunAgentRequest extends Message<RunAgentRequest> {
     { no: 15, name: "volumes", kind: "message", T: VolumeMountSpec, repeated: true },
     { no: 16, name: "payload_json", kind: "scalar", T: 9 /* ScalarType.STRING */ },
     { no: 17, name: "labels", kind: "map", K: 9 /* ScalarType.STRING */, V: {kind: "scalar", T: 9 /* ScalarType.STRING */} },
+    { no: 18, name: "input", kind: "message", T: AgentInputPart, repeated: true },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): RunAgentRequest {
@@ -6673,6 +7580,38 @@ export class FollowRunLogsRequest extends Message<FollowRunLogsRequest> {
    */
   tailSet = false;
 
+  /**
+   * Returns the run's log entries in RunLogChunk.entries instead of text.
+   * tail_lines and start_offset address the text view and are ignored; use
+   * start_seq to resume.
+   *
+   * @generated from field: bool structured = 8;
+   */
+  structured = false;
+
+  /**
+   * With structured, returns entries whose seq is greater than start_seq.
+   *
+   * @generated from field: uint64 start_seq = 9;
+   */
+  startSeq = protoInt64.zero;
+
+  /**
+   * Address the output log of one shell/exec cell of a scheduler run instead
+   * of an Agent Run: both are required and run_id must be empty. They match a
+   * scheduler event's run_id and linked_cell_id; a cell's started event names
+   * it, so a running cell can be read too. The log is returned as it stands;
+   * follow is ignored.
+   *
+   * @generated from field: string scheduler_run_id = 10;
+   */
+  schedulerRunId = "";
+
+  /**
+   * @generated from field: string cell_id = 11;
+   */
+  cellId = "";
+
   constructor(data?: PartialMessage<FollowRunLogsRequest>) {
     super();
     proto3.util.initPartial(data, this);
@@ -6688,6 +7627,10 @@ export class FollowRunLogsRequest extends Message<FollowRunLogsRequest> {
     { no: 5, name: "follow", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
     { no: 6, name: "include_metadata", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
     { no: 7, name: "tail_set", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+    { no: 8, name: "structured", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+    { no: 9, name: "start_seq", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
+    { no: 10, name: "scheduler_run_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 11, name: "cell_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): FollowRunLogsRequest {
@@ -6712,6 +7655,8 @@ export class FollowRunLogsRequest extends Message<FollowRunLogsRequest> {
  */
 export class RunLogChunk extends Message<RunLogChunk> {
   /**
+   * Text view of the run's log. offset is the byte offset just past data.
+   *
    * @generated from field: string data = 1;
    */
   data = "";
@@ -6746,6 +7691,21 @@ export class RunLogChunk extends Message<RunLogChunk> {
    */
   prompt = "";
 
+  /**
+   * Structured requests: the entries since the previous chunk, in seq order.
+   *
+   * @generated from field: repeated agentcompose.v2.RunLogEntry entries = 8;
+   */
+  entries: RunLogEntry[] = [];
+
+  /**
+   * The run predates run logs and has only a text view; structured requests
+   * receive no entries for it.
+   *
+   * @generated from field: bool legacy_format = 9;
+   */
+  legacyFormat = false;
+
   constructor(data?: PartialMessage<RunLogChunk>) {
     super();
     proto3.util.initPartial(data, this);
@@ -6761,6 +7721,8 @@ export class RunLogChunk extends Message<RunLogChunk> {
     { no: 5, name: "created_at", kind: "message", T: Timestamp },
     { no: 6, name: "run", kind: "message", T: RunSummary },
     { no: 7, name: "prompt", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 8, name: "entries", kind: "message", T: RunLogEntry, repeated: true },
+    { no: 9, name: "legacy_format", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): RunLogChunk {
@@ -6777,6 +7739,869 @@ export class RunLogChunk extends Message<RunLogChunk> {
 
   static equals(a: RunLogChunk | PlainMessage<RunLogChunk> | undefined, b: RunLogChunk | PlainMessage<RunLogChunk> | undefined): boolean {
     return proto3.util.equals(RunLogChunk, a, b);
+  }
+}
+
+/**
+ * One entry of a run's log: the complete, ordered history of the run.
+ *
+ * @generated from message agentcompose.v2.RunLogEntry
+ */
+export class RunLogEntry extends Message<RunLogEntry> {
+  /**
+   * @generated from field: uint64 seq = 1;
+   */
+  seq = protoInt64.zero;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp created_at = 2;
+   */
+  createdAt?: Timestamp;
+
+  /**
+   * Turn within invocation_id when present, otherwise within the run.
+   * Starts at 1. A turn is one user input and
+   * the agent's work until it stopped; a command run has a single turn.
+   *
+   * @generated from field: uint32 turn = 3;
+   */
+  turn = 0;
+
+  /**
+   * Byte offset of this entry's text in the run's text view.
+   *
+   * @generated from field: uint64 text_offset = 4;
+   */
+  textOffset = protoInt64.zero;
+
+  /**
+   * SDK agent invocation inside a shell/exec cell; empty for Agent Runs.
+   *
+   * @generated from field: string invocation_id = 14;
+   */
+  invocationId = "";
+
+  /**
+   * @generated from oneof agentcompose.v2.RunLogEntry.entry
+   */
+  entry: {
+    /**
+     * @generated from field: agentcompose.v2.RunLogUserInput user_input = 5;
+     */
+    value: RunLogUserInput;
+    case: "userInput";
+  } | {
+    /**
+     * @generated from field: agentcompose.v2.RunLogText text = 6;
+     */
+    value: RunLogText;
+    case: "text";
+  } | {
+    /**
+     * @generated from field: agentcompose.v2.RunLogToolCall tool_call = 7;
+     */
+    value: RunLogToolCall;
+    case: "toolCall";
+  } | {
+    /**
+     * @generated from field: agentcompose.v2.RunLogToolResult tool_result = 8;
+     */
+    value: RunLogToolResult;
+    case: "toolResult";
+  } | {
+    /**
+     * @generated from field: agentcompose.v2.RunLogUsage usage = 9;
+     */
+    value: RunLogUsage;
+    case: "usage";
+  } | {
+    /**
+     * @generated from field: agentcompose.v2.RunLogError error = 10;
+     */
+    value: RunLogError;
+    case: "error";
+  } | {
+    /**
+     * @generated from field: agentcompose.v2.RunLogOutput output = 11;
+     */
+    value: RunLogOutput;
+    case: "output";
+  } | {
+    /**
+     * @generated from field: agentcompose.v2.RunLogTurnEnd turn_end = 12;
+     */
+    value: RunLogTurnEnd;
+    case: "turnEnd";
+  } | {
+    /**
+     * @generated from field: agentcompose.v2.RunLogTruncated truncated = 13;
+     */
+    value: RunLogTruncated;
+    case: "truncated";
+  } | {
+    /**
+     * @generated from field: agentcompose.v2.RunLogReasoning reasoning = 15;
+     */
+    value: RunLogReasoning;
+    case: "reasoning";
+  } | { case: undefined; value?: undefined } = { case: undefined };
+
+  constructor(data?: PartialMessage<RunLogEntry>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "agentcompose.v2.RunLogEntry";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "seq", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
+    { no: 2, name: "created_at", kind: "message", T: Timestamp },
+    { no: 3, name: "turn", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
+    { no: 4, name: "text_offset", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
+    { no: 14, name: "invocation_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 5, name: "user_input", kind: "message", T: RunLogUserInput, oneof: "entry" },
+    { no: 6, name: "text", kind: "message", T: RunLogText, oneof: "entry" },
+    { no: 7, name: "tool_call", kind: "message", T: RunLogToolCall, oneof: "entry" },
+    { no: 8, name: "tool_result", kind: "message", T: RunLogToolResult, oneof: "entry" },
+    { no: 9, name: "usage", kind: "message", T: RunLogUsage, oneof: "entry" },
+    { no: 10, name: "error", kind: "message", T: RunLogError, oneof: "entry" },
+    { no: 11, name: "output", kind: "message", T: RunLogOutput, oneof: "entry" },
+    { no: 12, name: "turn_end", kind: "message", T: RunLogTurnEnd, oneof: "entry" },
+    { no: 13, name: "truncated", kind: "message", T: RunLogTruncated, oneof: "entry" },
+    { no: 15, name: "reasoning", kind: "message", T: RunLogReasoning, oneof: "entry" },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): RunLogEntry {
+    return new RunLogEntry().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): RunLogEntry {
+    return new RunLogEntry().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): RunLogEntry {
+    return new RunLogEntry().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: RunLogEntry | PlainMessage<RunLogEntry> | undefined, b: RunLogEntry | PlainMessage<RunLogEntry> | undefined): boolean {
+    return proto3.util.equals(RunLogEntry, a, b);
+  }
+}
+
+/**
+ * @generated from message agentcompose.v2.RunLogUserInput
+ */
+export class RunLogUserInput extends Message<RunLogUserInput> {
+  /**
+   * @generated from field: string text = 1;
+   */
+  text = "";
+
+  /**
+   * The run's opening prompt rather than a later message.
+   *
+   * @generated from field: bool initial = 2;
+   */
+  initial = false;
+
+  constructor(data?: PartialMessage<RunLogUserInput>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "agentcompose.v2.RunLogUserInput";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "text", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "initial", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): RunLogUserInput {
+    return new RunLogUserInput().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): RunLogUserInput {
+    return new RunLogUserInput().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): RunLogUserInput {
+    return new RunLogUserInput().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: RunLogUserInput | PlainMessage<RunLogUserInput> | undefined, b: RunLogUserInput | PlainMessage<RunLogUserInput> | undefined): boolean {
+    return proto3.util.equals(RunLogUserInput, a, b);
+  }
+}
+
+/**
+ * Assistant prose, coalesced from streamed deltas.
+ *
+ * @generated from message agentcompose.v2.RunLogText
+ */
+export class RunLogText extends Message<RunLogText> {
+  /**
+   * @generated from field: string text = 1;
+   */
+  text = "";
+
+  constructor(data?: PartialMessage<RunLogText>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "agentcompose.v2.RunLogText";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "text", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): RunLogText {
+    return new RunLogText().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): RunLogText {
+    return new RunLogText().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): RunLogText {
+    return new RunLogText().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: RunLogText | PlainMessage<RunLogText> | undefined, b: RunLogText | PlainMessage<RunLogText> | undefined): boolean {
+    return proto3.util.equals(RunLogText, a, b);
+  }
+}
+
+/**
+ * The agent's reasoning (thinking), coalesced from streamed deltas like
+ * RunLogText, when its provider exposes it. It is not part of the text view,
+ * so its text_offset is that of the entry after it. It is held to a budget of
+ * its own (see RunLogTruncated.reasoning), so it never crowds out prose and
+ * output.
+ *
+ * @generated from message agentcompose.v2.RunLogReasoning
+ */
+export class RunLogReasoning extends Message<RunLogReasoning> {
+  /**
+   * @generated from field: string text = 1;
+   */
+  text = "";
+
+  constructor(data?: PartialMessage<RunLogReasoning>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "agentcompose.v2.RunLogReasoning";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "text", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): RunLogReasoning {
+    return new RunLogReasoning().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): RunLogReasoning {
+    return new RunLogReasoning().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): RunLogReasoning {
+    return new RunLogReasoning().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: RunLogReasoning | PlainMessage<RunLogReasoning> | undefined, b: RunLogReasoning | PlainMessage<RunLogReasoning> | undefined): boolean {
+    return proto3.util.equals(RunLogReasoning, a, b);
+  }
+}
+
+/**
+ * A tool call, recorded once its arguments are known. IDs are scoped to an
+ * invocation and turn; its outcome is the RunLogToolResult with the same turn and id.
+ *
+ * @generated from message agentcompose.v2.RunLogToolCall
+ */
+export class RunLogToolCall extends Message<RunLogToolCall> {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id = "";
+
+  /**
+   * The tool call this one was made from, for sub-agent calls.
+   *
+   * @generated from field: string parent_id = 2;
+   */
+  parentId = "";
+
+  /**
+   * @generated from field: string name = 3;
+   */
+  name = "";
+
+  /**
+   * Provider-neutral category: read, edit, delete, move, search, execute,
+   * think, fetch or other.
+   *
+   * @generated from field: string kind = 4;
+   */
+  kind = "";
+
+  /**
+   * Shell command of an execute call.
+   *
+   * @generated from field: string command = 5;
+   */
+  command = "";
+
+  /**
+   * @generated from field: string input_json = 6;
+   */
+  inputJson = "";
+
+  /**
+   * Files affected by a patch application, when reported by the provider.
+   *
+   * @generated from field: repeated agentcompose.v2.RunLogFileChange changes = 7;
+   */
+  changes: RunLogFileChange[] = [];
+
+  constructor(data?: PartialMessage<RunLogToolCall>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "agentcompose.v2.RunLogToolCall";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "parent_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 3, name: "name", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 4, name: "kind", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 5, name: "command", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 6, name: "input_json", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 7, name: "changes", kind: "message", T: RunLogFileChange, repeated: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): RunLogToolCall {
+    return new RunLogToolCall().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): RunLogToolCall {
+    return new RunLogToolCall().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): RunLogToolCall {
+    return new RunLogToolCall().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: RunLogToolCall | PlainMessage<RunLogToolCall> | undefined, b: RunLogToolCall | PlainMessage<RunLogToolCall> | undefined): boolean {
+    return proto3.util.equals(RunLogToolCall, a, b);
+  }
+}
+
+/**
+ * @generated from message agentcompose.v2.RunLogFileChange
+ */
+export class RunLogFileChange extends Message<RunLogFileChange> {
+  /**
+   * @generated from field: string path = 1;
+   */
+  path = "";
+
+  /**
+   * add, delete or update.
+   *
+   * @generated from field: string kind = 2;
+   */
+  kind = "";
+
+  constructor(data?: PartialMessage<RunLogFileChange>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "agentcompose.v2.RunLogFileChange";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "path", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "kind", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): RunLogFileChange {
+    return new RunLogFileChange().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): RunLogFileChange {
+    return new RunLogFileChange().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): RunLogFileChange {
+    return new RunLogFileChange().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: RunLogFileChange | PlainMessage<RunLogFileChange> | undefined, b: RunLogFileChange | PlainMessage<RunLogFileChange> | undefined): boolean {
+    return proto3.util.equals(RunLogFileChange, a, b);
+  }
+}
+
+/**
+ * @generated from message agentcompose.v2.RunLogToolResult
+ */
+export class RunLogToolResult extends Message<RunLogToolResult> {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id = "";
+
+  /**
+   * @generated from field: string parent_id = 2;
+   */
+  parentId = "";
+
+  /**
+   * @generated from field: string name = 3;
+   */
+  name = "";
+
+  /**
+   * Unset when the provider did not report success or failure.
+   *
+   * @generated from field: optional bool ok = 4;
+   */
+  ok?: boolean;
+
+  /**
+   * @generated from field: optional int32 exit_code = 5;
+   */
+  exitCode?: number;
+
+  /**
+   * Tool output, keeping its head and tail when it exceeded the log's limit.
+   *
+   * @generated from field: string output = 6;
+   */
+  output = "";
+
+  /**
+   * Size of the original output when output was cut; 0 when it is whole.
+   *
+   * @generated from field: uint64 output_bytes = 7;
+   */
+  outputBytes = protoInt64.zero;
+
+  /**
+   * @generated from field: string error = 8;
+   */
+  error = "";
+
+  constructor(data?: PartialMessage<RunLogToolResult>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "agentcompose.v2.RunLogToolResult";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "parent_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 3, name: "name", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 4, name: "ok", kind: "scalar", T: 8 /* ScalarType.BOOL */, opt: true },
+    { no: 5, name: "exit_code", kind: "scalar", T: 5 /* ScalarType.INT32 */, opt: true },
+    { no: 6, name: "output", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 7, name: "output_bytes", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
+    { no: 8, name: "error", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): RunLogToolResult {
+    return new RunLogToolResult().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): RunLogToolResult {
+    return new RunLogToolResult().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): RunLogToolResult {
+    return new RunLogToolResult().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: RunLogToolResult | PlainMessage<RunLogToolResult> | undefined, b: RunLogToolResult | PlainMessage<RunLogToolResult> | undefined): boolean {
+    return proto3.util.equals(RunLogToolResult, a, b);
+  }
+}
+
+/**
+ * @generated from message agentcompose.v2.RunLogUsage
+ */
+export class RunLogUsage extends Message<RunLogUsage> {
+  /**
+   * cell, turn or run. Records of different scopes must not be summed.
+   *
+   * @generated from field: string scope = 1;
+   */
+  scope = "";
+
+  /**
+   * @generated from field: string model = 2;
+   */
+  model = "";
+
+  /**
+   * Excludes cached tokens.
+   *
+   * @generated from field: int64 input_tokens = 3;
+   */
+  inputTokens = protoInt64.zero;
+
+  /**
+   * @generated from field: int64 output_tokens = 4;
+   */
+  outputTokens = protoInt64.zero;
+
+  /**
+   * @generated from field: int64 reasoning_tokens = 5;
+   */
+  reasoningTokens = protoInt64.zero;
+
+  /**
+   * @generated from field: int64 cached_tokens = 6;
+   */
+  cachedTokens = protoInt64.zero;
+
+  /**
+   * @generated from field: int64 cache_write_tokens = 7;
+   */
+  cacheWriteTokens = protoInt64.zero;
+
+  /**
+   * @generated from field: double cost_usd = 8;
+   */
+  costUsd = 0;
+
+  constructor(data?: PartialMessage<RunLogUsage>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "agentcompose.v2.RunLogUsage";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "scope", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "model", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 3, name: "input_tokens", kind: "scalar", T: 3 /* ScalarType.INT64 */ },
+    { no: 4, name: "output_tokens", kind: "scalar", T: 3 /* ScalarType.INT64 */ },
+    { no: 5, name: "reasoning_tokens", kind: "scalar", T: 3 /* ScalarType.INT64 */ },
+    { no: 6, name: "cached_tokens", kind: "scalar", T: 3 /* ScalarType.INT64 */ },
+    { no: 7, name: "cache_write_tokens", kind: "scalar", T: 3 /* ScalarType.INT64 */ },
+    { no: 8, name: "cost_usd", kind: "scalar", T: 1 /* ScalarType.DOUBLE */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): RunLogUsage {
+    return new RunLogUsage().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): RunLogUsage {
+    return new RunLogUsage().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): RunLogUsage {
+    return new RunLogUsage().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: RunLogUsage | PlainMessage<RunLogUsage> | undefined, b: RunLogUsage | PlainMessage<RunLogUsage> | undefined): boolean {
+    return proto3.util.equals(RunLogUsage, a, b);
+  }
+}
+
+/**
+ * @generated from message agentcompose.v2.RunLogError
+ */
+export class RunLogError extends Message<RunLogError> {
+  /**
+   * @generated from field: string message = 1;
+   */
+  message = "";
+
+  /**
+   * warning, error or fatal.
+   *
+   * @generated from field: string severity = 2;
+   */
+  severity = "";
+
+  /**
+   * @generated from field: string code = 3;
+   */
+  code = "";
+
+  constructor(data?: PartialMessage<RunLogError>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "agentcompose.v2.RunLogError";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "message", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "severity", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 3, name: "code", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): RunLogError {
+    return new RunLogError().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): RunLogError {
+    return new RunLogError().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): RunLogError {
+    return new RunLogError().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: RunLogError | PlainMessage<RunLogError> | undefined, b: RunLogError | PlainMessage<RunLogError> | undefined): boolean {
+    return proto3.util.equals(RunLogError, a, b);
+  }
+}
+
+/**
+ * Process output, byte for byte.
+ *
+ * @generated from message agentcompose.v2.RunLogOutput
+ */
+export class RunLogOutput extends Message<RunLogOutput> {
+  /**
+   * stdout, stderr, or tty for a terminal session that merges both.
+   *
+   * @generated from field: string stream = 1;
+   */
+  stream = "";
+
+  /**
+   * @generated from field: string data = 2;
+   */
+  data = "";
+
+  constructor(data?: PartialMessage<RunLogOutput>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "agentcompose.v2.RunLogOutput";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "stream", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "data", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): RunLogOutput {
+    return new RunLogOutput().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): RunLogOutput {
+    return new RunLogOutput().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): RunLogOutput {
+    return new RunLogOutput().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: RunLogOutput | PlainMessage<RunLogOutput> | undefined, b: RunLogOutput | PlainMessage<RunLogOutput> | undefined): boolean {
+    return proto3.util.equals(RunLogOutput, a, b);
+  }
+}
+
+/**
+ * @generated from message agentcompose.v2.RunLogTurnEnd
+ */
+export class RunLogTurnEnd extends Message<RunLogTurnEnd> {
+  /**
+   * @generated from field: string stop_reason = 1;
+   */
+  stopReason = "";
+
+  /**
+   * @generated from field: string final_text = 2;
+   */
+  finalText = "";
+
+  constructor(data?: PartialMessage<RunLogTurnEnd>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "agentcompose.v2.RunLogTurnEnd";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "stop_reason", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "final_text", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): RunLogTurnEnd {
+    return new RunLogTurnEnd().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): RunLogTurnEnd {
+    return new RunLogTurnEnd().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): RunLogTurnEnd {
+    return new RunLogTurnEnd().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: RunLogTurnEnd | PlainMessage<RunLogTurnEnd> | undefined, b: RunLogTurnEnd | PlainMessage<RunLogTurnEnd> | undefined): boolean {
+    return proto3.util.equals(RunLogTurnEnd, a, b);
+  }
+}
+
+/**
+ * Part of the log is missing here. Either a capped log (a scheduler cell's)
+ * reached its size limit and the output and prose before this marker were
+ * dropped, or the guest journal discarded records before the host read them.
+ *
+ * @generated from message agentcompose.v2.RunLogTruncated
+ */
+export class RunLogTruncated extends Message<RunLogTruncated> {
+  /**
+   * How much is missing: bytes of the text view dropped since the previous
+   * marker for a size limit, journal bytes for a journal gap.
+   *
+   * @generated from field: uint64 dropped_bytes = 1;
+   */
+  droppedBytes = protoInt64.zero;
+
+  /**
+   * Reasoning has its own budget, apart from the log's size limit. Once it is
+   * spent, this marker is written once and later reasoning is not recorded;
+   * prose and output go on.
+   *
+   * @generated from field: bool reasoning = 2;
+   */
+  reasoning = false;
+
+  constructor(data?: PartialMessage<RunLogTruncated>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "agentcompose.v2.RunLogTruncated";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "dropped_bytes", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
+    { no: 2, name: "reasoning", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): RunLogTruncated {
+    return new RunLogTruncated().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): RunLogTruncated {
+    return new RunLogTruncated().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): RunLogTruncated {
+    return new RunLogTruncated().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: RunLogTruncated | PlainMessage<RunLogTruncated> | undefined, b: RunLogTruncated | PlainMessage<RunLogTruncated> | undefined): boolean {
+    return proto3.util.equals(RunLogTruncated, a, b);
+  }
+}
+
+/**
+ * Folded from a finished run's log.
+ *
+ * @generated from message agentcompose.v2.RunLogSummary
+ */
+export class RunLogSummary extends Message<RunLogSummary> {
+  /**
+   * @generated from field: uint32 turns = 1;
+   */
+  turns = 0;
+
+  /**
+   * @generated from field: uint32 tool_calls = 2;
+   */
+  toolCalls = 0;
+
+  /**
+   * @generated from field: uint32 tool_failures = 3;
+   */
+  toolFailures = 0;
+
+  /**
+   * @generated from field: int64 input_tokens = 4;
+   */
+  inputTokens = protoInt64.zero;
+
+  /**
+   * @generated from field: int64 output_tokens = 5;
+   */
+  outputTokens = protoInt64.zero;
+
+  /**
+   * @generated from field: int64 reasoning_tokens = 6;
+   */
+  reasoningTokens = protoInt64.zero;
+
+  /**
+   * @generated from field: int64 cached_tokens = 7;
+   */
+  cachedTokens = protoInt64.zero;
+
+  /**
+   * @generated from field: double cost_usd = 8;
+   */
+  costUsd = 0;
+
+  /**
+   * @generated from field: string last_error = 9;
+   */
+  lastError = "";
+
+  /**
+   * Part of the log is missing: it reached its size limit or the guest
+   * journal discarded records. Reasoning stopping at its own budget does not
+   * count.
+   *
+   * @generated from field: bool truncated = 10;
+   */
+  truncated = false;
+
+  constructor(data?: PartialMessage<RunLogSummary>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "agentcompose.v2.RunLogSummary";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "turns", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
+    { no: 2, name: "tool_calls", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
+    { no: 3, name: "tool_failures", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
+    { no: 4, name: "input_tokens", kind: "scalar", T: 3 /* ScalarType.INT64 */ },
+    { no: 5, name: "output_tokens", kind: "scalar", T: 3 /* ScalarType.INT64 */ },
+    { no: 6, name: "reasoning_tokens", kind: "scalar", T: 3 /* ScalarType.INT64 */ },
+    { no: 7, name: "cached_tokens", kind: "scalar", T: 3 /* ScalarType.INT64 */ },
+    { no: 8, name: "cost_usd", kind: "scalar", T: 1 /* ScalarType.DOUBLE */ },
+    { no: 9, name: "last_error", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 10, name: "truncated", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): RunLogSummary {
+    return new RunLogSummary().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): RunLogSummary {
+    return new RunLogSummary().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): RunLogSummary {
+    return new RunLogSummary().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: RunLogSummary | PlainMessage<RunLogSummary> | undefined, b: RunLogSummary | PlainMessage<RunLogSummary> | undefined): boolean {
+    return proto3.util.equals(RunLogSummary, a, b);
   }
 }
 
@@ -6863,6 +8688,97 @@ export class StopRunResponse extends Message<StopRunResponse> {
 
   static equals(a: StopRunResponse | PlainMessage<StopRunResponse> | undefined, b: StopRunResponse | PlainMessage<StopRunResponse> | undefined): boolean {
     return proto3.util.equals(StopRunResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message agentcompose.v2.AbandonRunCompletionRequest
+ */
+export class AbandonRunCompletionRequest extends Message<AbandonRunCompletionRequest> {
+  /**
+   * @generated from field: string run_id = 1;
+   */
+  runId = "";
+
+  /**
+   * Optional operator note recorded with the abandoned cleanup.
+   *
+   * @generated from field: string reason = 2;
+   */
+  reason = "";
+
+  constructor(data?: PartialMessage<AbandonRunCompletionRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "agentcompose.v2.AbandonRunCompletionRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "run_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "reason", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): AbandonRunCompletionRequest {
+    return new AbandonRunCompletionRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): AbandonRunCompletionRequest {
+    return new AbandonRunCompletionRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): AbandonRunCompletionRequest {
+    return new AbandonRunCompletionRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: AbandonRunCompletionRequest | PlainMessage<AbandonRunCompletionRequest> | undefined, b: AbandonRunCompletionRequest | PlainMessage<AbandonRunCompletionRequest> | undefined): boolean {
+    return proto3.util.equals(AbandonRunCompletionRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message agentcompose.v2.AbandonRunCompletionResponse
+ */
+export class AbandonRunCompletionResponse extends Message<AbandonRunCompletionResponse> {
+  /**
+   * @generated from field: agentcompose.v2.RunDetail run = 1;
+   */
+  run?: RunDetail;
+
+  /**
+   * True when this call finalized a staged completion. False means there was
+   * nothing left to abandon because the run was already terminal.
+   *
+   * @generated from field: bool abandoned = 2;
+   */
+  abandoned = false;
+
+  constructor(data?: PartialMessage<AbandonRunCompletionResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "agentcompose.v2.AbandonRunCompletionResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "run", kind: "message", T: RunDetail },
+    { no: 2, name: "abandoned", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): AbandonRunCompletionResponse {
+    return new AbandonRunCompletionResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): AbandonRunCompletionResponse {
+    return new AbandonRunCompletionResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): AbandonRunCompletionResponse {
+    return new AbandonRunCompletionResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: AbandonRunCompletionResponse | PlainMessage<AbandonRunCompletionResponse> | undefined, b: AbandonRunCompletionResponse | PlainMessage<AbandonRunCompletionResponse> | undefined): boolean {
+    return proto3.util.equals(AbandonRunCompletionResponse, a, b);
   }
 }
 
@@ -7174,6 +9090,197 @@ export class ListSandboxRunEventsResponse extends Message<ListSandboxRunEventsRe
 
   static equals(a: ListSandboxRunEventsResponse | PlainMessage<ListSandboxRunEventsResponse> | undefined, b: ListSandboxRunEventsResponse | PlainMessage<ListSandboxRunEventsResponse> | undefined): boolean {
     return proto3.util.equals(ListSandboxRunEventsResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message agentcompose.v2.ListRunMessagesRequest
+ */
+export class ListRunMessagesRequest extends Message<ListRunMessagesRequest> {
+  /**
+   * Exactly one of run_id and sandbox_id.
+   *
+   * @generated from field: string run_id = 1;
+   */
+  runId = "";
+
+  /**
+   * @generated from field: string sandbox_id = 2;
+   */
+  sandboxId = "";
+
+  /**
+   * Maximum resources to return. Zero uses the server default; values above 500 are rejected.
+   *
+   * @generated from field: uint32 limit = 3;
+   */
+  limit = 0;
+
+  /**
+   * Opaque continuation from the preceding page with the same selector.
+   *
+   * @generated from field: string page_token = 4;
+   */
+  pageToken = "";
+
+  constructor(data?: PartialMessage<ListRunMessagesRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "agentcompose.v2.ListRunMessagesRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "run_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "sandbox_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 3, name: "limit", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
+    { no: 4, name: "page_token", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ListRunMessagesRequest {
+    return new ListRunMessagesRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ListRunMessagesRequest {
+    return new ListRunMessagesRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ListRunMessagesRequest {
+    return new ListRunMessagesRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ListRunMessagesRequest | PlainMessage<ListRunMessagesRequest> | undefined, b: ListRunMessagesRequest | PlainMessage<ListRunMessagesRequest> | undefined): boolean {
+    return proto3.util.equals(ListRunMessagesRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message agentcompose.v2.RunMessage
+ */
+export class RunMessage extends Message<RunMessage> {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id = "";
+
+  /**
+   * @generated from field: string run_id = 2;
+   */
+  runId = "";
+
+  /**
+   * @generated from field: agentcompose.v2.RunMessageRole role = 3;
+   */
+  role = RunMessageRole.UNSPECIFIED;
+
+  /**
+   * @generated from field: string text = 4;
+   */
+  text = "";
+
+  /**
+   * @generated from field: string agent = 5;
+   */
+  agent = "";
+
+  /**
+   * The run log entry this message was taken from; 0 for runs that predate
+   * run logs.
+   *
+   * @generated from field: uint64 log_seq = 6;
+   */
+  logSeq = protoInt64.zero;
+
+  /**
+   * Agent replies: why the turn ended.
+   *
+   * @generated from field: string stop_reason = 7;
+   */
+  stopReason = "";
+
+  /**
+   * @generated from field: google.protobuf.Timestamp created_at = 8;
+   */
+  createdAt?: Timestamp;
+
+  constructor(data?: PartialMessage<RunMessage>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "agentcompose.v2.RunMessage";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "run_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 3, name: "role", kind: "enum", T: proto3.getEnumType(RunMessageRole) },
+    { no: 4, name: "text", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 5, name: "agent", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 6, name: "log_seq", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
+    { no: 7, name: "stop_reason", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 8, name: "created_at", kind: "message", T: Timestamp },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): RunMessage {
+    return new RunMessage().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): RunMessage {
+    return new RunMessage().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): RunMessage {
+    return new RunMessage().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: RunMessage | PlainMessage<RunMessage> | undefined, b: RunMessage | PlainMessage<RunMessage> | undefined): boolean {
+    return proto3.util.equals(RunMessage, a, b);
+  }
+}
+
+/**
+ * @generated from message agentcompose.v2.ListRunMessagesResponse
+ */
+export class ListRunMessagesResponse extends Message<ListRunMessagesResponse> {
+  /**
+   * @generated from field: repeated agentcompose.v2.RunMessage messages = 1;
+   */
+  messages: RunMessage[] = [];
+
+  /**
+   * Empty when this scan has reached the end. This is a continuation, not a
+   * snapshot: refresh from the first page to see new messages in earlier runs.
+   *
+   * @generated from field: string next_page_token = 2;
+   */
+  nextPageToken = "";
+
+  constructor(data?: PartialMessage<ListRunMessagesResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "agentcompose.v2.ListRunMessagesResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "messages", kind: "message", T: RunMessage, repeated: true },
+    { no: 2, name: "next_page_token", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ListRunMessagesResponse {
+    return new ListRunMessagesResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ListRunMessagesResponse {
+    return new ListRunMessagesResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ListRunMessagesResponse {
+    return new ListRunMessagesResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ListRunMessagesResponse | PlainMessage<ListRunMessagesResponse> | undefined, b: ListRunMessagesResponse | PlainMessage<ListRunMessagesResponse> | undefined): boolean {
+    return proto3.util.equals(ListRunMessagesResponse, a, b);
   }
 }
 
@@ -7739,6 +9846,15 @@ export class Sandbox extends Message<Sandbox> {
    */
   workspaceDelivery?: SandboxWorkspaceDelivery;
 
+  /**
+   * The egress policy revision currently observed for this sandbox. Empty when
+   * the engine has no policy revision record for it (the driver does not
+   * support egress policy, or the sandbox predates this record).
+   *
+   * @generated from field: agentcompose.v2.SandboxEgressPolicy egress_policy = 26;
+   */
+  egressPolicy?: SandboxEgressPolicy;
+
   constructor(data?: PartialMessage<Sandbox>) {
     super();
     proto3.util.initPartial(data, this);
@@ -7772,6 +9888,7 @@ export class Sandbox extends Message<Sandbox> {
     { no: 23, name: "stopped_runtime_last_error", kind: "scalar", T: 9 /* ScalarType.STRING */ },
     { no: 24, name: "stopped_runtime_released_at", kind: "message", T: Timestamp },
     { no: 25, name: "workspace_delivery", kind: "message", T: SandboxWorkspaceDelivery },
+    { no: 26, name: "egress_policy", kind: "message", T: SandboxEgressPolicy },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): Sandbox {
@@ -7788,6 +9905,102 @@ export class Sandbox extends Message<Sandbox> {
 
   static equals(a: Sandbox | PlainMessage<Sandbox> | undefined, b: Sandbox | PlainMessage<Sandbox> | undefined): boolean {
     return proto3.util.equals(Sandbox, a, b);
+  }
+}
+
+/**
+ * SandboxEgressPolicy reports the persisted egress policy revision for one
+ * sandbox and whether the enforcement point that decides its traffic has read
+ * it. A revision advances only when the effective policy content changes; the
+ * hash and revision are therefore stable across an idempotent apply.
+ *
+ * @generated from message agentcompose.v2.SandboxEgressPolicy
+ */
+export class SandboxEgressPolicy extends Message<SandboxEgressPolicy> {
+  /**
+   * Monotonic revision within this sandbox, starting at 1. Zero means no
+   * revision has been observed.
+   *
+   * @generated from field: uint64 revision = 1;
+   */
+  revision = protoInt64.zero;
+
+  /**
+   * Stable content hash of the effective policy (egress.PolicyHash), prefixed
+   * with "sha256:".
+   *
+   * @generated from field: string hash = 2;
+   */
+  hash = "";
+
+  /**
+   * When this revision was first persisted by the daemon.
+   *
+   * @generated from field: google.protobuf.Timestamp applied_at = 3;
+   */
+  appliedAt?: Timestamp;
+
+  /**
+   * When the enforcement point for the running sandbox first read exactly this
+   * revision. Unset while the running sandbox has not acknowledged it.
+   *
+   * @generated from field: google.protobuf.Timestamp acknowledged_at = 4;
+   */
+  acknowledgedAt?: Timestamp;
+
+  /**
+   * Whether acknowledged_at is set. Convenience for clients that only need the
+   * boolean; it is always consistent with acknowledged_at.
+   *
+   * @generated from field: bool acknowledged = 5;
+   */
+  acknowledged = false;
+
+  /**
+   * The egress content generation the running runtime was created under, and
+   * the mechanism that applied it ("open", "driver-applied",
+   * "declared-unenforced", or "mediated"). Empty when no runtime record exists.
+   *
+   * @generated from field: uint64 runtime_generation = 6;
+   */
+  runtimeGeneration = protoInt64.zero;
+
+  /**
+   * @generated from field: string runtime_application = 7;
+   */
+  runtimeApplication = "";
+
+  constructor(data?: PartialMessage<SandboxEgressPolicy>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "agentcompose.v2.SandboxEgressPolicy";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "revision", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
+    { no: 2, name: "hash", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 3, name: "applied_at", kind: "message", T: Timestamp },
+    { no: 4, name: "acknowledged_at", kind: "message", T: Timestamp },
+    { no: 5, name: "acknowledged", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+    { no: 6, name: "runtime_generation", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
+    { no: 7, name: "runtime_application", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): SandboxEgressPolicy {
+    return new SandboxEgressPolicy().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): SandboxEgressPolicy {
+    return new SandboxEgressPolicy().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): SandboxEgressPolicy {
+    return new SandboxEgressPolicy().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: SandboxEgressPolicy | PlainMessage<SandboxEgressPolicy> | undefined, b: SandboxEgressPolicy | PlainMessage<SandboxEgressPolicy> | undefined): boolean {
+    return proto3.util.equals(SandboxEgressPolicy, a, b);
   }
 }
 
@@ -8478,6 +10691,20 @@ export class RunSummary extends Message<RunSummary> {
    */
   schedulerRunId = "";
 
+  /**
+   * Present once the run finished, for runs that keep a run log.
+   *
+   * @generated from field: agentcompose.v2.RunLogSummary log_summary = 23;
+   */
+  logSummary?: RunLogSummary;
+
+  /**
+   * True when log persistence failed or the guest journal lost retained output.
+   *
+   * @generated from field: bool log_incomplete = 24;
+   */
+  logIncomplete = false;
+
   constructor(data?: PartialMessage<RunSummary>) {
     super();
     proto3.util.initPartial(data, this);
@@ -8508,6 +10735,8 @@ export class RunSummary extends Message<RunSummary> {
     { no: 20, name: "run_short_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
     { no: 21, name: "sandbox_short_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
     { no: 22, name: "scheduler_run_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 23, name: "log_summary", kind: "message", T: RunLogSummary },
+    { no: 24, name: "log_incomplete", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): RunSummary {
@@ -9391,6 +11620,15 @@ export class AttachHumanMessage extends Message<AttachHumanMessage> {
    */
   metadata: { [key: string]: string } = {};
 
+  /**
+   * Ordered text and file input for this human turn. Files are materialized
+   * inside the sandbox workspace and their paths are appended to the message,
+   * exactly like RunAgentRequest.input.
+   *
+   * @generated from field: repeated agentcompose.v2.AgentInputPart input = 3;
+   */
+  input: AgentInputPart[] = [];
+
   constructor(data?: PartialMessage<AttachHumanMessage>) {
     super();
     proto3.util.initPartial(data, this);
@@ -9401,6 +11639,7 @@ export class AttachHumanMessage extends Message<AttachHumanMessage> {
   static readonly fields: FieldList = proto3.util.newFieldList(() => [
     { no: 1, name: "text", kind: "scalar", T: 9 /* ScalarType.STRING */ },
     { no: 2, name: "metadata", kind: "map", K: 9 /* ScalarType.STRING */, V: {kind: "scalar", T: 9 /* ScalarType.STRING */} },
+    { no: 3, name: "input", kind: "message", T: AgentInputPart, repeated: true },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): AttachHumanMessage {
@@ -13155,6 +15394,74 @@ export class UpdateCapabilityGatewayConfigResponse extends Message<UpdateCapabil
 }
 
 /**
+ * @generated from message agentcompose.v2.GetEventDeliveryScopeRequest
+ */
+export class GetEventDeliveryScopeRequest extends Message<GetEventDeliveryScopeRequest> {
+  constructor(data?: PartialMessage<GetEventDeliveryScopeRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "agentcompose.v2.GetEventDeliveryScopeRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): GetEventDeliveryScopeRequest {
+    return new GetEventDeliveryScopeRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): GetEventDeliveryScopeRequest {
+    return new GetEventDeliveryScopeRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): GetEventDeliveryScopeRequest {
+    return new GetEventDeliveryScopeRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: GetEventDeliveryScopeRequest | PlainMessage<GetEventDeliveryScopeRequest> | undefined, b: GetEventDeliveryScopeRequest | PlainMessage<GetEventDeliveryScopeRequest> | undefined): boolean {
+    return proto3.util.equals(GetEventDeliveryScopeRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message agentcompose.v2.GetEventDeliveryScopeResponse
+ */
+export class GetEventDeliveryScopeResponse extends Message<GetEventDeliveryScopeResponse> {
+  /**
+   * @generated from field: agentcompose.v2.EventDeliveryScope scope = 1;
+   */
+  scope = EventDeliveryScope.UNSPECIFIED;
+
+  constructor(data?: PartialMessage<GetEventDeliveryScopeResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "agentcompose.v2.GetEventDeliveryScopeResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "scope", kind: "enum", T: proto3.getEnumType(EventDeliveryScope) },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): GetEventDeliveryScopeResponse {
+    return new GetEventDeliveryScopeResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): GetEventDeliveryScopeResponse {
+    return new GetEventDeliveryScopeResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): GetEventDeliveryScopeResponse {
+    return new GetEventDeliveryScopeResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: GetEventDeliveryScopeResponse | PlainMessage<GetEventDeliveryScopeResponse> | undefined, b: GetEventDeliveryScopeResponse | PlainMessage<GetEventDeliveryScopeResponse> | undefined): boolean {
+    return proto3.util.equals(GetEventDeliveryScopeResponse, a, b);
+  }
+}
+
+/**
  * @generated from message agentcompose.v2.WorkspacePreset
  */
 export class WorkspacePreset extends Message<WorkspacePreset> {
@@ -15003,6 +17310,21 @@ export class LLMProvider extends Message<LLMProvider> {
    */
   auth = LLMProviderAuth.LLM_PROVIDER_AUTH_UNSPECIFIED;
 
+  /**
+   * Models this connection declares, ordered by model ID.
+   *
+   * @generated from field: repeated agentcompose.v2.LLMModelSpec models = 10;
+   */
+  models: LLMModelSpec[] = [];
+
+  /**
+   * Most recent protocol probe verdict. Absent when the daemon has not probed
+   * this connection since it started; probes are in-memory only.
+   *
+   * @generated from field: agentcompose.v2.LLMProviderCapabilities capabilities = 11;
+   */
+  capabilities?: LLMProviderCapabilities;
+
   constructor(data?: PartialMessage<LLMProvider>) {
     super();
     proto3.util.initPartial(data, this);
@@ -15020,6 +17342,8 @@ export class LLMProvider extends Message<LLMProvider> {
     { no: 7, name: "created_at", kind: "message", T: Timestamp },
     { no: 8, name: "updated_at", kind: "message", T: Timestamp },
     { no: 9, name: "auth", kind: "enum", T: proto3.getEnumType(LLMProviderAuth) },
+    { no: 10, name: "models", kind: "message", T: LLMModelSpec, repeated: true },
+    { no: 11, name: "capabilities", kind: "message", T: LLMProviderCapabilities },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): LLMProvider {
@@ -15094,6 +17418,14 @@ export class LLMProviderSpec extends Message<LLMProviderSpec> {
    */
   auth?: LLMProviderAuth;
 
+  /**
+   * Declared model set. Absent on update preserves the stored set; a present
+   * empty set clears it. IDs are literals, not references.
+   *
+   * @generated from field: optional agentcompose.v2.LLMProviderModels models = 8;
+   */
+  models?: LLMProviderModels;
+
   constructor(data?: PartialMessage<LLMProviderSpec>) {
     super();
     proto3.util.initPartial(data, this);
@@ -15109,6 +17441,7 @@ export class LLMProviderSpec extends Message<LLMProviderSpec> {
     { no: 5, name: "api_key", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
     { no: 6, name: "enabled", kind: "scalar", T: 8 /* ScalarType.BOOL */, opt: true },
     { no: 7, name: "auth", kind: "enum", T: proto3.getEnumType(LLMProviderAuth), opt: true },
+    { no: 8, name: "models", kind: "message", T: LLMProviderModels, opt: true },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): LLMProviderSpec {
@@ -15505,5 +17838,2683 @@ export class DeleteProviderResponse extends Message<DeleteProviderResponse> {
 
   static equals(a: DeleteProviderResponse | PlainMessage<DeleteProviderResponse> | undefined, b: DeleteProviderResponse | PlainMessage<DeleteProviderResponse> | undefined): boolean {
     return proto3.util.equals(DeleteProviderResponse, a, b);
+  }
+}
+
+/**
+ * LLMModelSpec declares one model a connection serves. The upstream model ID is
+ * a literal the operator types; the daemon does not need it enumerated to route
+ * a request.
+ *
+ * @generated from message agentcompose.v2.LLMModelSpec
+ */
+export class LLMModelSpec extends Message<LLMModelSpec> {
+  /**
+   * Required. The literal upstream model ID a request names.
+   *
+   * @generated from field: string id = 1;
+   */
+  id = "";
+
+  /**
+   * Display name. Empty falls back to the ID.
+   *
+   * @generated from field: string name = 2;
+   */
+  name = "";
+
+  /**
+   * responses, chat_completions, or anthropic_messages. Empty inherits the
+   * connection protocol; a set value must stay in the connection's family.
+   *
+   * @generated from field: string protocol = 3;
+   */
+  protocol = "";
+
+  /**
+   * Upstream endpoint override for this model. Empty inherits the connection.
+   *
+   * @generated from field: string base_url = 4;
+   */
+  baseUrl = "";
+
+  /**
+   * Static extra headers for this model, merged over the connection's headers.
+   *
+   * @generated from field: map<string, string> headers = 5;
+   */
+  headers: { [key: string]: string } = {};
+
+  /**
+   * Positive output cap. Zero or absent inherits the facade default.
+   *
+   * @generated from field: optional int32 max_output_tokens = 6;
+   */
+  maxOutputTokens?: number;
+
+  /**
+   * Total context window in tokens. Zero or absent keeps runtime defaults.
+   *
+   * @generated from field: optional int32 context_window = 7;
+   */
+  contextWindow?: number;
+
+  constructor(data?: PartialMessage<LLMModelSpec>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "agentcompose.v2.LLMModelSpec";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "name", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 3, name: "protocol", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 4, name: "base_url", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 5, name: "headers", kind: "map", K: 9 /* ScalarType.STRING */, V: {kind: "scalar", T: 9 /* ScalarType.STRING */} },
+    { no: 6, name: "max_output_tokens", kind: "scalar", T: 5 /* ScalarType.INT32 */, opt: true },
+    { no: 7, name: "context_window", kind: "scalar", T: 5 /* ScalarType.INT32 */, opt: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): LLMModelSpec {
+    return new LLMModelSpec().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): LLMModelSpec {
+    return new LLMModelSpec().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): LLMModelSpec {
+    return new LLMModelSpec().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: LLMModelSpec | PlainMessage<LLMModelSpec> | undefined, b: LLMModelSpec | PlainMessage<LLMModelSpec> | undefined): boolean {
+    return proto3.util.equals(LLMModelSpec, a, b);
+  }
+}
+
+/**
+ * LLMProviderModels carries a declared model set so presence is observable: an
+ * absent field preserves the stored set on update, while a present empty set
+ * clears it. A bare repeated field could not tell those two apart.
+ *
+ * @generated from message agentcompose.v2.LLMProviderModels
+ */
+export class LLMProviderModels extends Message<LLMProviderModels> {
+  /**
+   * @generated from field: repeated agentcompose.v2.LLMModelSpec models = 1;
+   */
+  models: LLMModelSpec[] = [];
+
+  constructor(data?: PartialMessage<LLMProviderModels>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "agentcompose.v2.LLMProviderModels";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "models", kind: "message", T: LLMModelSpec, repeated: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): LLMProviderModels {
+    return new LLMProviderModels().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): LLMProviderModels {
+    return new LLMProviderModels().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): LLMProviderModels {
+    return new LLMProviderModels().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: LLMProviderModels | PlainMessage<LLMProviderModels> | undefined, b: LLMProviderModels | PlainMessage<LLMProviderModels> | undefined): boolean {
+    return proto3.util.equals(LLMProviderModels, a, b);
+  }
+}
+
+/**
+ * LLMProtocolProbe reports what one protocol probe observed.
+ *
+ * @generated from message agentcompose.v2.LLMProtocolProbe
+ */
+export class LLMProtocolProbe extends Message<LLMProtocolProbe> {
+  /**
+   * responses, chat_completions, or anthropic_messages.
+   *
+   * @generated from field: string protocol = 1;
+   */
+  protocol = "";
+
+  /**
+   * supported, unsupported, inconclusive, or auth_failed. Only "unsupported"
+   * means the daemon proved the endpoint does not serve the protocol; a
+   * rejection or a timeout says nothing about support.
+   *
+   * @generated from field: string outcome = 2;
+   */
+  outcome = "";
+
+  /**
+   * @generated from field: string detail = 3;
+   */
+  detail = "";
+
+  constructor(data?: PartialMessage<LLMProtocolProbe>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "agentcompose.v2.LLMProtocolProbe";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "protocol", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "outcome", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 3, name: "detail", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): LLMProtocolProbe {
+    return new LLMProtocolProbe().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): LLMProtocolProbe {
+    return new LLMProtocolProbe().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): LLMProtocolProbe {
+    return new LLMProtocolProbe().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: LLMProtocolProbe | PlainMessage<LLMProtocolProbe> | undefined, b: LLMProtocolProbe | PlainMessage<LLMProtocolProbe> | undefined): boolean {
+    return proto3.util.equals(LLMProtocolProbe, a, b);
+  }
+}
+
+/**
+ * LLMProviderCapabilities is the most recent probe verdict. It is held in
+ * memory only, so it is absent until the daemon has probed the connection.
+ *
+ * @generated from message agentcompose.v2.LLMProviderCapabilities
+ */
+export class LLMProviderCapabilities extends Message<LLMProviderCapabilities> {
+  /**
+   * @generated from field: repeated agentcompose.v2.LLMProtocolProbe probes = 1;
+   */
+  probes: LLMProtocolProbe[] = [];
+
+  /**
+   * Model IDs the endpoint advertised through /v1/models.
+   *
+   * @generated from field: repeated string models = 2;
+   */
+  models: string[] = [];
+
+  /**
+   * Model the protocol probes named.
+   *
+   * @generated from field: string probed_model = 3;
+   */
+  probedModel = "";
+
+  /**
+   * @generated from field: google.protobuf.Timestamp probed_at = 4;
+   */
+  probedAt?: Timestamp;
+
+  constructor(data?: PartialMessage<LLMProviderCapabilities>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "agentcompose.v2.LLMProviderCapabilities";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "probes", kind: "message", T: LLMProtocolProbe, repeated: true },
+    { no: 2, name: "models", kind: "scalar", T: 9 /* ScalarType.STRING */, repeated: true },
+    { no: 3, name: "probed_model", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 4, name: "probed_at", kind: "message", T: Timestamp },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): LLMProviderCapabilities {
+    return new LLMProviderCapabilities().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): LLMProviderCapabilities {
+    return new LLMProviderCapabilities().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): LLMProviderCapabilities {
+    return new LLMProviderCapabilities().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: LLMProviderCapabilities | PlainMessage<LLMProviderCapabilities> | undefined, b: LLMProviderCapabilities | PlainMessage<LLMProviderCapabilities> | undefined): boolean {
+    return proto3.util.equals(LLMProviderCapabilities, a, b);
+  }
+}
+
+/**
+ * LLMModelReference names one model on one connection.
+ *
+ * @generated from message agentcompose.v2.LLMModelReference
+ */
+export class LLMModelReference extends Message<LLMModelReference> {
+  /**
+   * @generated from field: string provider_id = 1;
+   */
+  providerId = "";
+
+  /**
+   * @generated from field: string model_id = 2;
+   */
+  modelId = "";
+
+  constructor(data?: PartialMessage<LLMModelReference>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "agentcompose.v2.LLMModelReference";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "provider_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "model_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): LLMModelReference {
+    return new LLMModelReference().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): LLMModelReference {
+    return new LLMModelReference().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): LLMModelReference {
+    return new LLMModelReference().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: LLMModelReference | PlainMessage<LLMModelReference> | undefined, b: LLMModelReference | PlainMessage<LLMModelReference> | undefined): boolean {
+    return proto3.util.equals(LLMModelReference, a, b);
+  }
+}
+
+/**
+ * @generated from message agentcompose.v2.GetDefaultModelRequest
+ */
+export class GetDefaultModelRequest extends Message<GetDefaultModelRequest> {
+  constructor(data?: PartialMessage<GetDefaultModelRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "agentcompose.v2.GetDefaultModelRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): GetDefaultModelRequest {
+    return new GetDefaultModelRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): GetDefaultModelRequest {
+    return new GetDefaultModelRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): GetDefaultModelRequest {
+    return new GetDefaultModelRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: GetDefaultModelRequest | PlainMessage<GetDefaultModelRequest> | undefined, b: GetDefaultModelRequest | PlainMessage<GetDefaultModelRequest> | undefined): boolean {
+    return proto3.util.equals(GetDefaultModelRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message agentcompose.v2.GetDefaultModelResponse
+ */
+export class GetDefaultModelResponse extends Message<GetDefaultModelResponse> {
+  /**
+   * Absent when no default model is configured at all.
+   *
+   * @generated from field: agentcompose.v2.LLMModelReference model = 1;
+   */
+  model?: LLMModelReference;
+
+  constructor(data?: PartialMessage<GetDefaultModelResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "agentcompose.v2.GetDefaultModelResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "model", kind: "message", T: LLMModelReference },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): GetDefaultModelResponse {
+    return new GetDefaultModelResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): GetDefaultModelResponse {
+    return new GetDefaultModelResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): GetDefaultModelResponse {
+    return new GetDefaultModelResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: GetDefaultModelResponse | PlainMessage<GetDefaultModelResponse> | undefined, b: GetDefaultModelResponse | PlainMessage<GetDefaultModelResponse> | undefined): boolean {
+    return proto3.util.equals(GetDefaultModelResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message agentcompose.v2.SetDefaultModelRequest
+ */
+export class SetDefaultModelRequest extends Message<SetDefaultModelRequest> {
+  /**
+   * @generated from field: agentcompose.v2.LLMModelReference model = 1;
+   */
+  model?: LLMModelReference;
+
+  constructor(data?: PartialMessage<SetDefaultModelRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "agentcompose.v2.SetDefaultModelRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "model", kind: "message", T: LLMModelReference },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): SetDefaultModelRequest {
+    return new SetDefaultModelRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): SetDefaultModelRequest {
+    return new SetDefaultModelRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): SetDefaultModelRequest {
+    return new SetDefaultModelRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: SetDefaultModelRequest | PlainMessage<SetDefaultModelRequest> | undefined, b: SetDefaultModelRequest | PlainMessage<SetDefaultModelRequest> | undefined): boolean {
+    return proto3.util.equals(SetDefaultModelRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message agentcompose.v2.SetDefaultModelResponse
+ */
+export class SetDefaultModelResponse extends Message<SetDefaultModelResponse> {
+  /**
+   * @generated from field: agentcompose.v2.LLMModelReference model = 1;
+   */
+  model?: LLMModelReference;
+
+  constructor(data?: PartialMessage<SetDefaultModelResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "agentcompose.v2.SetDefaultModelResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "model", kind: "message", T: LLMModelReference },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): SetDefaultModelResponse {
+    return new SetDefaultModelResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): SetDefaultModelResponse {
+    return new SetDefaultModelResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): SetDefaultModelResponse {
+    return new SetDefaultModelResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: SetDefaultModelResponse | PlainMessage<SetDefaultModelResponse> | undefined, b: SetDefaultModelResponse | PlainMessage<SetDefaultModelResponse> | undefined): boolean {
+    return proto3.util.equals(SetDefaultModelResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message agentcompose.v2.ClearDefaultModelRequest
+ */
+export class ClearDefaultModelRequest extends Message<ClearDefaultModelRequest> {
+  constructor(data?: PartialMessage<ClearDefaultModelRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "agentcompose.v2.ClearDefaultModelRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ClearDefaultModelRequest {
+    return new ClearDefaultModelRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ClearDefaultModelRequest {
+    return new ClearDefaultModelRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ClearDefaultModelRequest {
+    return new ClearDefaultModelRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ClearDefaultModelRequest | PlainMessage<ClearDefaultModelRequest> | undefined, b: ClearDefaultModelRequest | PlainMessage<ClearDefaultModelRequest> | undefined): boolean {
+    return proto3.util.equals(ClearDefaultModelRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message agentcompose.v2.ClearDefaultModelResponse
+ */
+export class ClearDefaultModelResponse extends Message<ClearDefaultModelResponse> {
+  constructor(data?: PartialMessage<ClearDefaultModelResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "agentcompose.v2.ClearDefaultModelResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ClearDefaultModelResponse {
+    return new ClearDefaultModelResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ClearDefaultModelResponse {
+    return new ClearDefaultModelResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ClearDefaultModelResponse {
+    return new ClearDefaultModelResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ClearDefaultModelResponse | PlainMessage<ClearDefaultModelResponse> | undefined, b: ClearDefaultModelResponse | PlainMessage<ClearDefaultModelResponse> | undefined): boolean {
+    return proto3.util.equals(ClearDefaultModelResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message agentcompose.v2.GetEngineCapabilitiesRequest
+ */
+export class GetEngineCapabilitiesRequest extends Message<GetEngineCapabilitiesRequest> {
+  constructor(data?: PartialMessage<GetEngineCapabilitiesRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "agentcompose.v2.GetEngineCapabilitiesRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): GetEngineCapabilitiesRequest {
+    return new GetEngineCapabilitiesRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): GetEngineCapabilitiesRequest {
+    return new GetEngineCapabilitiesRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): GetEngineCapabilitiesRequest {
+    return new GetEngineCapabilitiesRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: GetEngineCapabilitiesRequest | PlainMessage<GetEngineCapabilitiesRequest> | undefined, b: GetEngineCapabilitiesRequest | PlainMessage<GetEngineCapabilitiesRequest> | undefined): boolean {
+    return proto3.util.equals(GetEngineCapabilitiesRequest, a, b);
+  }
+}
+
+/**
+ * EngineCapability is one dimension of the engine's capability matrix.
+ *
+ * The invariant is: an enforced capability always names a non-empty mechanism,
+ * and a capability that is not enforced always carries one of the closed
+ * reasons "unsupported" or "not_configured". The engine validates this before
+ * it builds the startup snapshot, so an invalid claim is never returned.
+ *
+ * @generated from message agentcompose.v2.EngineCapability
+ */
+export class EngineCapability extends Message<EngineCapability> {
+  /**
+   * Stable machine-readable dimension key, for example "resource_limits" or
+   * "security_context.capability_drop".
+   *
+   * @generated from field: string dimension = 1;
+   */
+  dimension = "";
+
+  /**
+   * @generated from field: bool enforced = 2;
+   */
+  enforced = false;
+
+  /**
+   * When enforced, the concrete mechanism that enforces the dimension. When
+   * not enforced, one of "unsupported" (the driver has no configuration
+   * surface) or "not_configured" (a surface exists but the engine does not set
+   * it). Never empty.
+   *
+   * @generated from field: string mechanism = 3;
+   */
+  mechanism = "";
+
+  /**
+   * Conditions that must hold for the mechanism to take effect, such as a
+   * minimum kernel version or a CNI that supports NetworkPolicy. Empty when
+   * the mechanism has no known precondition.
+   *
+   * @generated from field: repeated string preconditions = 4;
+   */
+  preconditions: string[] = [];
+
+  /**
+   * What the driver actually writes into its runtime configuration today. This
+   * is the evidence a consumer can compare against the claim.
+   *
+   * @generated from field: string observed = 5;
+   */
+  observed = "";
+
+  /**
+   * The engine's behavior when the declaration is absent or silent, for example
+   * "an undeclared resource limit is not applied".
+   *
+   * @generated from field: string default_behavior = 6;
+   */
+  defaultBehavior = "";
+
+  /**
+   * The three-state enforcement answer: "enforced", "degraded", or
+   * "unsupported". It refines the backward-compatible enforced boolean:
+   * degraded is not enforced for a hard requirement and must never be read as
+   * enforcement. Empty means the reader derives the state from enforced.
+   *
+   * @generated from field: string state = 7;
+   */
+  state = "";
+
+  /**
+   * Where the claim came from: "declared" (a static statement about the code,
+   * which every per-driver entry is), "measured" (the engine established it by
+   * probing or observing), or "simulated" (an emulation, which never shares the
+   * enforced state). Empty defaults to "declared".
+   *
+   * @generated from field: string source = 8;
+   */
+  source = "";
+
+  constructor(data?: PartialMessage<EngineCapability>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "agentcompose.v2.EngineCapability";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "dimension", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "enforced", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+    { no: 3, name: "mechanism", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 4, name: "preconditions", kind: "scalar", T: 9 /* ScalarType.STRING */, repeated: true },
+    { no: 5, name: "observed", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 6, name: "default_behavior", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 7, name: "state", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 8, name: "source", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): EngineCapability {
+    return new EngineCapability().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): EngineCapability {
+    return new EngineCapability().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): EngineCapability {
+    return new EngineCapability().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: EngineCapability | PlainMessage<EngineCapability> | undefined, b: EngineCapability | PlainMessage<EngineCapability> | undefined): boolean {
+    return proto3.util.equals(EngineCapability, a, b);
+  }
+}
+
+/**
+ * EngineObservedCapability is one engine-measured capability: the system layer
+ * (what this host and kernel actually provide) or the process layer (what the
+ * engine observed the sandbox's lower layer enforce). These claims never come
+ * from asking a driver whether it is ready.
+ *
+ * @generated from message agentcompose.v2.EngineObservedCapability
+ */
+export class EngineObservedCapability extends Message<EngineObservedCapability> {
+  /**
+   * Stable machine-readable key, for example "system.landlock" or
+   * "process.seccomp".
+   *
+   * @generated from field: string dimension = 1;
+   */
+  dimension = "";
+
+  /**
+   * The three-state answer: "enforced", "degraded", or "unsupported".
+   *
+   * @generated from field: string state = 2;
+   */
+  state = "";
+
+  /**
+   * True only for state "enforced", so a consumer that only understands the
+   * boolean still sees the honest answer.
+   *
+   * @generated from field: bool enforced = 3;
+   */
+  enforced = false;
+
+  /**
+   * The probed mechanism when enforced or degraded, or a closed not-enforced
+   * reason ("unsupported", "not_configured", "lower_layer_unavailable").
+   *
+   * @generated from field: string mechanism = 4;
+   */
+  mechanism = "";
+
+  /**
+   * Conditions the mechanism depends on, reported when it is degraded.
+   *
+   * @generated from field: repeated string preconditions = 5;
+   */
+  preconditions: string[] = [];
+
+  /**
+   * The probe evidence: what the kernel or the lower layer actually answered.
+   *
+   * @generated from field: string observed = 6;
+   */
+  observed = "";
+
+  /**
+   * The unmet precondition when the dimension is not enforced.
+   *
+   * @generated from field: string missing = 7;
+   */
+  missing = "";
+
+  /**
+   * "measured" for a real probe or observation, "simulated" for an emulation.
+   *
+   * @generated from field: string source = 8;
+   */
+  source = "";
+
+  constructor(data?: PartialMessage<EngineObservedCapability>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "agentcompose.v2.EngineObservedCapability";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "dimension", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "state", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 3, name: "enforced", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+    { no: 4, name: "mechanism", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 5, name: "preconditions", kind: "scalar", T: 9 /* ScalarType.STRING */, repeated: true },
+    { no: 6, name: "observed", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 7, name: "missing", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 8, name: "source", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): EngineObservedCapability {
+    return new EngineObservedCapability().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): EngineObservedCapability {
+    return new EngineObservedCapability().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): EngineObservedCapability {
+    return new EngineObservedCapability().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: EngineObservedCapability | PlainMessage<EngineObservedCapability> | undefined, b: EngineObservedCapability | PlainMessage<EngineObservedCapability> | undefined): boolean {
+    return proto3.util.equals(EngineObservedCapability, a, b);
+  }
+}
+
+/**
+ * @generated from message agentcompose.v2.EngineDriverCapabilities
+ */
+export class EngineDriverCapabilities extends Message<EngineDriverCapabilities> {
+  /**
+   * Normalized runtime driver name: docker, k8s, boxlite, or microsandbox.
+   *
+   * @generated from field: string driver = 1;
+   */
+  driver = "";
+
+  /**
+   * @generated from field: repeated agentcompose.v2.EngineCapability capabilities = 2;
+   */
+  capabilities: EngineCapability[] = [];
+
+  constructor(data?: PartialMessage<EngineDriverCapabilities>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "agentcompose.v2.EngineDriverCapabilities";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "driver", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "capabilities", kind: "message", T: EngineCapability, repeated: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): EngineDriverCapabilities {
+    return new EngineDriverCapabilities().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): EngineDriverCapabilities {
+    return new EngineDriverCapabilities().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): EngineDriverCapabilities {
+    return new EngineDriverCapabilities().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: EngineDriverCapabilities | PlainMessage<EngineDriverCapabilities> | undefined, b: EngineDriverCapabilities | PlainMessage<EngineDriverCapabilities> | undefined): boolean {
+    return proto3.util.equals(EngineDriverCapabilities, a, b);
+  }
+}
+
+/**
+ * EngineProviderCapabilities describes one guest coding-agent provider.
+ *
+ * @generated from message agentcompose.v2.EngineProviderCapabilities
+ */
+export class EngineProviderCapabilities extends Message<EngineProviderCapabilities> {
+  /**
+   * Normalized provider key: codex, claude, opencode, pi, or dsh.
+   *
+   * @generated from field: string provider = 1;
+   */
+  provider = "";
+
+  /**
+   * Upstream protocol families in preference order, most preferred first. This
+   * is the same order pkg/llms computes for the provider's dialect.
+   *
+   * @generated from field: repeated string preferred_protocols = 2;
+   */
+  preferredProtocols: string[] = [];
+
+  /**
+   * @generated from field: repeated agentcompose.v2.EngineProviderFeature features = 3;
+   */
+  features: EngineProviderFeature[] = [];
+
+  constructor(data?: PartialMessage<EngineProviderCapabilities>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "agentcompose.v2.EngineProviderCapabilities";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "provider", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "preferred_protocols", kind: "scalar", T: 9 /* ScalarType.STRING */, repeated: true },
+    { no: 3, name: "features", kind: "message", T: EngineProviderFeature, repeated: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): EngineProviderCapabilities {
+    return new EngineProviderCapabilities().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): EngineProviderCapabilities {
+    return new EngineProviderCapabilities().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): EngineProviderCapabilities {
+    return new EngineProviderCapabilities().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: EngineProviderCapabilities | PlainMessage<EngineProviderCapabilities> | undefined, b: EngineProviderCapabilities | PlainMessage<EngineProviderCapabilities> | undefined): boolean {
+    return proto3.util.equals(EngineProviderCapabilities, a, b);
+  }
+}
+
+/**
+ * @generated from message agentcompose.v2.EngineProviderFeature
+ */
+export class EngineProviderFeature extends Message<EngineProviderFeature> {
+  /**
+   * stable key: structured_output, session_resume, streaming, or
+   * skill_injection.
+   *
+   * @generated from field: string feature = 1;
+   */
+  feature = "";
+
+  /**
+   * @generated from field: bool supported = 2;
+   */
+  supported = false;
+
+  constructor(data?: PartialMessage<EngineProviderFeature>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "agentcompose.v2.EngineProviderFeature";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "feature", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "supported", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): EngineProviderFeature {
+    return new EngineProviderFeature().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): EngineProviderFeature {
+    return new EngineProviderFeature().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): EngineProviderFeature {
+    return new EngineProviderFeature().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: EngineProviderFeature | PlainMessage<EngineProviderFeature> | undefined, b: EngineProviderFeature | PlainMessage<EngineProviderFeature> | undefined): boolean {
+    return proto3.util.equals(EngineProviderFeature, a, b);
+  }
+}
+
+/**
+ * @generated from message agentcompose.v2.GetEngineCapabilitiesResponse
+ */
+export class GetEngineCapabilitiesResponse extends Message<GetEngineCapabilitiesResponse> {
+  /**
+   * Driver capabilities captured once when the daemon started. This RPC never
+   * re-probes a driver, so a driver that is currently unreachable still
+   * reports its startup declaration.
+   *
+   * @generated from field: repeated agentcompose.v2.EngineDriverCapabilities drivers = 1;
+   */
+  drivers: EngineDriverCapabilities[] = [];
+
+  /**
+   * @generated from field: repeated agentcompose.v2.EngineProviderCapabilities providers = 2;
+   */
+  providers: EngineProviderCapabilities[] = [];
+
+  /**
+   * The drivers compiled into this binary. These values are identical to
+   * compiled_drivers in /api/version, and that field's semantics are unchanged.
+   *
+   * @generated from field: repeated string compiled_drivers = 3;
+   */
+  compiledDrivers: string[] = [];
+
+  /**
+   * The difference between the two pieces of information, stated explicitly so
+   * a consumer does not have to infer it from the field names:
+   * compiled_drivers answers "what was compiled in" and does not check daemon
+   * reachability, KVM access, or whether a driver can start. The capability
+   * snapshot above answers "what can be enforced, and by what". They are
+   * complementary, not substitutes.
+   *
+   * @generated from field: string compiled_drivers_note = 4;
+   */
+  compiledDriversNote = "";
+
+  /**
+   * When the startup snapshot was captured.
+   *
+   * @generated from field: google.protobuf.Timestamp captured_at = 5;
+   */
+  capturedAt?: Timestamp;
+
+  /**
+   * The engine-measured layer captured with the same startup snapshot: the host
+   * system probe plus any measured process facts frozen with it. Source on each
+   * entry is "measured" or "simulated", never "declared".
+   *
+   * @generated from field: repeated agentcompose.v2.EngineObservedCapability observations = 6;
+   */
+  observations: EngineObservedCapability[] = [];
+
+  /**
+   * Daemon-wide input limits. Absent means this daemon predates multimodal
+   * input and a client must not send AgentInputPart media.
+   *
+   * @generated from field: agentcompose.v2.EngineInputLimits input_limits = 7;
+   */
+  inputLimits?: EngineInputLimits;
+
+  constructor(data?: PartialMessage<GetEngineCapabilitiesResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "agentcompose.v2.GetEngineCapabilitiesResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "drivers", kind: "message", T: EngineDriverCapabilities, repeated: true },
+    { no: 2, name: "providers", kind: "message", T: EngineProviderCapabilities, repeated: true },
+    { no: 3, name: "compiled_drivers", kind: "scalar", T: 9 /* ScalarType.STRING */, repeated: true },
+    { no: 4, name: "compiled_drivers_note", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 5, name: "captured_at", kind: "message", T: Timestamp },
+    { no: 6, name: "observations", kind: "message", T: EngineObservedCapability, repeated: true },
+    { no: 7, name: "input_limits", kind: "message", T: EngineInputLimits },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): GetEngineCapabilitiesResponse {
+    return new GetEngineCapabilitiesResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): GetEngineCapabilitiesResponse {
+    return new GetEngineCapabilitiesResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): GetEngineCapabilitiesResponse {
+    return new GetEngineCapabilitiesResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: GetEngineCapabilitiesResponse | PlainMessage<GetEngineCapabilitiesResponse> | undefined, b: GetEngineCapabilitiesResponse | PlainMessage<GetEngineCapabilitiesResponse> | undefined): boolean {
+    return proto3.util.equals(GetEngineCapabilitiesResponse, a, b);
+  }
+}
+
+/**
+ * AgentInputPart is one ordered piece of one human turn.
+ *
+ * Text and files share one ordered array. Files are provider-neutral: the
+ * daemon materializes each one inside the sandbox workspace and appends its
+ * path to the prompt, so any harness can read it with its own tools. No
+ * provider-specific multimodal handling is involved.
+ *
+ * @generated from message agentcompose.v2.AgentInputPart
+ */
+export class AgentInputPart extends Message<AgentInputPart> {
+  /**
+   * @generated from oneof agentcompose.v2.AgentInputPart.part
+   */
+  part: {
+    /**
+     * Plain text. An empty string is invalid; omit the part instead.
+     *
+     * @generated from field: string text = 1;
+     */
+    value: string;
+    case: "text";
+  } | {
+    /**
+     * One file. Exactly one source must be set.
+     *
+     * @generated from field: agentcompose.v2.AgentInputFile file = 2;
+     */
+    value: AgentInputFile;
+    case: "file";
+  } | { case: undefined; value?: undefined } = { case: undefined };
+
+  constructor(data?: PartialMessage<AgentInputPart>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "agentcompose.v2.AgentInputPart";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "text", kind: "scalar", T: 9 /* ScalarType.STRING */, oneof: "part" },
+    { no: 2, name: "file", kind: "message", T: AgentInputFile, oneof: "part" },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): AgentInputPart {
+    return new AgentInputPart().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): AgentInputPart {
+    return new AgentInputPart().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): AgentInputPart {
+    return new AgentInputPart().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: AgentInputPart | PlainMessage<AgentInputPart> | undefined, b: AgentInputPart | PlainMessage<AgentInputPart> | undefined): boolean {
+    return proto3.util.equals(AgentInputPart, a, b);
+  }
+}
+
+/**
+ * @generated from message agentcompose.v2.AgentInputFile
+ */
+export class AgentInputFile extends Message<AgentInputFile> {
+  /**
+   * Required. Display name and, after sanitizing, the materialized file name.
+   * Never an absolute path.
+   *
+   * @generated from field: string filename = 1;
+   */
+  filename = "";
+
+  /**
+   * Optional IANA media type for display and tooling. It never gates
+   * acceptance: every type is accepted up to the daemon limits.
+   *
+   * @generated from field: string media_type = 2;
+   */
+  mediaType = "";
+
+  /**
+   * @generated from oneof agentcompose.v2.AgentInputFile.source
+   */
+  source: {
+    /**
+     * Bytes supplied by the caller. The daemon writes them under the sandbox
+     * workspace before the turn starts.
+     *
+     * @generated from field: agentcompose.v2.AgentInputFileBytes bytes = 3;
+     */
+    value: AgentInputFileBytes;
+    case: "bytes";
+  } | {
+    /**
+     * A file that already exists inside the sandbox workspace.
+     *
+     * @generated from field: agentcompose.v2.AgentInputFileWorkspacePath workspace_path = 4;
+     */
+    value: AgentInputFileWorkspacePath;
+    case: "workspacePath";
+  } | {
+    /**
+     * A file staged by UploadRunInput in the same project. The daemon copies it
+     * into the sandbox workspace before the turn starts, so the agent never
+     * sees or changes the staged object. Limits come from the upload_* fields
+     * of EngineInputLimits instead of the inline limits.
+     *
+     * @generated from field: agentcompose.v2.AgentInputFileUpload upload = 5;
+     */
+    value: AgentInputFileUpload;
+    case: "upload";
+  } | { case: undefined; value?: undefined } = { case: undefined };
+
+  constructor(data?: PartialMessage<AgentInputFile>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "agentcompose.v2.AgentInputFile";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "filename", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "media_type", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 3, name: "bytes", kind: "message", T: AgentInputFileBytes, oneof: "source" },
+    { no: 4, name: "workspace_path", kind: "message", T: AgentInputFileWorkspacePath, oneof: "source" },
+    { no: 5, name: "upload", kind: "message", T: AgentInputFileUpload, oneof: "source" },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): AgentInputFile {
+    return new AgentInputFile().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): AgentInputFile {
+    return new AgentInputFile().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): AgentInputFile {
+    return new AgentInputFile().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: AgentInputFile | PlainMessage<AgentInputFile> | undefined, b: AgentInputFile | PlainMessage<AgentInputFile> | undefined): boolean {
+    return proto3.util.equals(AgentInputFile, a, b);
+  }
+}
+
+/**
+ * @generated from message agentcompose.v2.AgentInputFileUpload
+ */
+export class AgentInputFileUpload extends Message<AgentInputFileUpload> {
+  /**
+   * Required. The upload_id returned by UploadRunInput. An unknown, expired,
+   * or other-project upload is rejected with NOT_FOUND before the run starts.
+   *
+   * @generated from field: string upload_id = 1;
+   */
+  uploadId = "";
+
+  constructor(data?: PartialMessage<AgentInputFileUpload>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "agentcompose.v2.AgentInputFileUpload";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "upload_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): AgentInputFileUpload {
+    return new AgentInputFileUpload().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): AgentInputFileUpload {
+    return new AgentInputFileUpload().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): AgentInputFileUpload {
+    return new AgentInputFileUpload().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: AgentInputFileUpload | PlainMessage<AgentInputFileUpload> | undefined, b: AgentInputFileUpload | PlainMessage<AgentInputFileUpload> | undefined): boolean {
+    return proto3.util.equals(AgentInputFileUpload, a, b);
+  }
+}
+
+/**
+ * @generated from message agentcompose.v2.AgentInputFileBytes
+ */
+export class AgentInputFileBytes extends Message<AgentInputFileBytes> {
+  /**
+   * Raw bytes; JSON transports encode them as base64.
+   *
+   * @generated from field: bytes data = 1;
+   */
+  data = new Uint8Array(0);
+
+  /**
+   * Optional content digest. When set, the server verifies it and rejects a
+   * mismatch with INVALID_ARGUMENT.
+   *
+   * @generated from field: string sha256 = 2;
+   */
+  sha256 = "";
+
+  constructor(data?: PartialMessage<AgentInputFileBytes>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "agentcompose.v2.AgentInputFileBytes";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "data", kind: "scalar", T: 12 /* ScalarType.BYTES */ },
+    { no: 2, name: "sha256", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): AgentInputFileBytes {
+    return new AgentInputFileBytes().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): AgentInputFileBytes {
+    return new AgentInputFileBytes().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): AgentInputFileBytes {
+    return new AgentInputFileBytes().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: AgentInputFileBytes | PlainMessage<AgentInputFileBytes> | undefined, b: AgentInputFileBytes | PlainMessage<AgentInputFileBytes> | undefined): boolean {
+    return proto3.util.equals(AgentInputFileBytes, a, b);
+  }
+}
+
+/**
+ * @generated from message agentcompose.v2.AgentInputFileWorkspacePath
+ */
+export class AgentInputFileWorkspacePath extends Message<AgentInputFileWorkspacePath> {
+  /**
+   * Workspace-relative, slash-separated path with the same grammar as
+   * SandboxWorkspaceEntry.path. Absolute paths, ".." escapes, NUL bytes, and
+   * components that are symlinks are rejected.
+   *
+   * @generated from field: string path = 1;
+   */
+  path = "";
+
+  /**
+   * Optional content digest. When the daemon shares the sandbox filesystem it
+   * verifies the file and rejects a mismatch with INVALID_ARGUMENT. Drivers
+   * without shared storage (K8s) cannot read the file before the turn, so they
+   * treat it as informational instead.
+   *
+   * @generated from field: string sha256 = 2;
+   */
+  sha256 = "";
+
+  constructor(data?: PartialMessage<AgentInputFileWorkspacePath>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "agentcompose.v2.AgentInputFileWorkspacePath";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "path", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "sha256", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): AgentInputFileWorkspacePath {
+    return new AgentInputFileWorkspacePath().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): AgentInputFileWorkspacePath {
+    return new AgentInputFileWorkspacePath().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): AgentInputFileWorkspacePath {
+    return new AgentInputFileWorkspacePath().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: AgentInputFileWorkspacePath | PlainMessage<AgentInputFileWorkspacePath> | undefined, b: AgentInputFileWorkspacePath | PlainMessage<AgentInputFileWorkspacePath> | undefined): boolean {
+    return proto3.util.equals(AgentInputFileWorkspacePath, a, b);
+  }
+}
+
+/**
+ * @generated from message agentcompose.v2.UploadRunInputRequest
+ */
+export class UploadRunInputRequest extends Message<UploadRunInputRequest> {
+  /**
+   * @generated from oneof agentcompose.v2.UploadRunInputRequest.frame
+   */
+  frame: {
+    /**
+     * Must be the first frame and appear exactly once.
+     *
+     * @generated from field: agentcompose.v2.RunInputUploadInfo info = 1;
+     */
+    value: RunInputUploadInfo;
+    case: "info";
+  } | {
+    /**
+     * Content bytes in order, at most EngineInputLimits.max_upload_chunk_bytes
+     * each. Bytes beyond info.size_bytes are rejected.
+     *
+     * @generated from field: bytes chunk = 2;
+     */
+    value: Uint8Array;
+    case: "chunk";
+  } | { case: undefined; value?: undefined } = { case: undefined };
+
+  constructor(data?: PartialMessage<UploadRunInputRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "agentcompose.v2.UploadRunInputRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "info", kind: "message", T: RunInputUploadInfo, oneof: "frame" },
+    { no: 2, name: "chunk", kind: "scalar", T: 12 /* ScalarType.BYTES */, oneof: "frame" },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): UploadRunInputRequest {
+    return new UploadRunInputRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): UploadRunInputRequest {
+    return new UploadRunInputRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): UploadRunInputRequest {
+    return new UploadRunInputRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: UploadRunInputRequest | PlainMessage<UploadRunInputRequest> | undefined, b: UploadRunInputRequest | PlainMessage<UploadRunInputRequest> | undefined): boolean {
+    return proto3.util.equals(UploadRunInputRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message agentcompose.v2.RunInputUploadInfo
+ */
+export class RunInputUploadInfo extends Message<RunInputUploadInfo> {
+  /**
+   * Required. The project that may reference the upload.
+   *
+   * @generated from field: string project_id = 1;
+   */
+  projectId = "";
+
+  /**
+   * Required. Exact content size, greater than zero.
+   *
+   * @generated from field: uint64 size_bytes = 2;
+   */
+  sizeBytes = protoInt64.zero;
+
+  /**
+   * Required. Lowercase hex SHA-256 of the content. A mismatch is rejected
+   * with INVALID_ARGUMENT and nothing is stored.
+   *
+   * @generated from field: string sha256 = 3;
+   */
+  sha256 = "";
+
+  constructor(data?: PartialMessage<RunInputUploadInfo>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "agentcompose.v2.RunInputUploadInfo";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "project_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "size_bytes", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
+    { no: 3, name: "sha256", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): RunInputUploadInfo {
+    return new RunInputUploadInfo().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): RunInputUploadInfo {
+    return new RunInputUploadInfo().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): RunInputUploadInfo {
+    return new RunInputUploadInfo().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: RunInputUploadInfo | PlainMessage<RunInputUploadInfo> | undefined, b: RunInputUploadInfo | PlainMessage<RunInputUploadInfo> | undefined): boolean {
+    return proto3.util.equals(RunInputUploadInfo, a, b);
+  }
+}
+
+/**
+ * @generated from message agentcompose.v2.UploadRunInputResponse
+ */
+export class UploadRunInputResponse extends Message<UploadRunInputResponse> {
+  /**
+   * Opaque identifier for AgentInputFileUpload.upload_id. It is not derived
+   * from the content digest.
+   *
+   * @generated from field: string upload_id = 1;
+   */
+  uploadId = "";
+
+  /**
+   * When the upload stops being referenceable unless a run references it
+   * first. Referencing an upload from a run extends it.
+   *
+   * @generated from field: google.protobuf.Timestamp expires_at = 2;
+   */
+  expiresAt?: Timestamp;
+
+  /**
+   * True when the same content already existed in this project and no new
+   * bytes were stored.
+   *
+   * @generated from field: bool deduplicated = 3;
+   */
+  deduplicated = false;
+
+  constructor(data?: PartialMessage<UploadRunInputResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "agentcompose.v2.UploadRunInputResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "upload_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "expires_at", kind: "message", T: Timestamp },
+    { no: 3, name: "deduplicated", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): UploadRunInputResponse {
+    return new UploadRunInputResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): UploadRunInputResponse {
+    return new UploadRunInputResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): UploadRunInputResponse {
+    return new UploadRunInputResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: UploadRunInputResponse | PlainMessage<UploadRunInputResponse> | undefined, b: UploadRunInputResponse | PlainMessage<UploadRunInputResponse> | undefined): boolean {
+    return proto3.util.equals(UploadRunInputResponse, a, b);
+  }
+}
+
+/**
+ * EngineInputLimits are daemon-wide admission limits. They come from
+ * AGENT_INPUT_* configuration and are reported so a client can validate
+ * before sending a request that would be rejected.
+ *
+ * @generated from message agentcompose.v2.EngineInputLimits
+ */
+export class EngineInputLimits extends Message<EngineInputLimits> {
+  /**
+   * Maximum bytes for one AgentInputFile.
+   *
+   * @generated from field: uint64 max_file_bytes = 1;
+   */
+  maxFileBytes = protoInt64.zero;
+
+  /**
+   * Maximum total file bytes in one turn.
+   *
+   * @generated from field: uint64 max_turn_bytes = 2;
+   */
+  maxTurnBytes = protoInt64.zero;
+
+  /**
+   * Maximum number of files in one turn. Text parts are not counted, so a
+   * prompt or interleaved text does not consume the file budget.
+   *
+   * @generated from field: uint32 max_files = 3;
+   */
+  maxFiles = 0;
+
+  /**
+   * Maximum bytes for one UploadRunInput object. Zero means UploadRunInput and
+   * the upload source are unavailable on this daemon.
+   *
+   * @generated from field: uint64 max_upload_file_bytes = 4;
+   */
+  maxUploadFileBytes = protoInt64.zero;
+
+  /**
+   * Maximum total bytes of upload-sourced files in one turn. Counted separately
+   * from max_turn_bytes, which covers inline and workspace files.
+   *
+   * @generated from field: uint64 max_upload_turn_bytes = 5;
+   */
+  maxUploadTurnBytes = protoInt64.zero;
+
+  /**
+   * Maximum bytes in one UploadRunInputRequest.chunk frame.
+   *
+   * @generated from field: uint32 max_upload_chunk_bytes = 6;
+   */
+  maxUploadChunkBytes = 0;
+
+  constructor(data?: PartialMessage<EngineInputLimits>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "agentcompose.v2.EngineInputLimits";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "max_file_bytes", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
+    { no: 2, name: "max_turn_bytes", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
+    { no: 3, name: "max_files", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
+    { no: 4, name: "max_upload_file_bytes", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
+    { no: 5, name: "max_upload_turn_bytes", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
+    { no: 6, name: "max_upload_chunk_bytes", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): EngineInputLimits {
+    return new EngineInputLimits().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): EngineInputLimits {
+    return new EngineInputLimits().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): EngineInputLimits {
+    return new EngineInputLimits().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: EngineInputLimits | PlainMessage<EngineInputLimits> | undefined, b: EngineInputLimits | PlainMessage<EngineInputLimits> | undefined): boolean {
+    return proto3.util.equals(EngineInputLimits, a, b);
+  }
+}
+
+/**
+ * 不支持名称、短 ID 或条件筛选。不会停止执行、删除 Scheduler、共享事件或沙箱。
+ * 必须先通过 RemoveSandbox 完成相关沙箱的删除；残留审计归档也会阻止历史删除。
+ * Scheduler Run 会连同精确关联的子 Run、事件、投递链接和专属目录一起删除。
+ * 运行中、收尾未完成、共享引用或不安全路径会被拒绝。
+ * 成功表示指定历史和专属材料均已不存在；重复请求同样成功。
+ * 清理或提交失败的效果为 UNKNOWN，须使用完全相同的身份重试，而非将 404 视为成功。
+ *
+ * @generated from message agentcompose.v2.RemoveRunHistoryRequest
+ */
+export class RemoveRunHistoryRequest extends Message<RemoveRunHistoryRequest> {
+  /**
+   * @generated from field: string project_id = 1;
+   */
+  projectId = "";
+
+  /**
+   * @generated from field: agentcompose.v2.RunHistoryKind kind = 2;
+   */
+  kind = RunHistoryKind.UNSPECIFIED;
+
+  /**
+   * @generated from field: string run_id = 3;
+   */
+  runId = "";
+
+  /**
+   * 仅 SCHEDULER_RUN 必填；用于校验归属及在主记录已缺失时定位遗留目录。
+   *
+   * @generated from field: string scheduler_id = 4;
+   */
+  schedulerId = "";
+
+  constructor(data?: PartialMessage<RemoveRunHistoryRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "agentcompose.v2.RemoveRunHistoryRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "project_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "kind", kind: "enum", T: proto3.getEnumType(RunHistoryKind) },
+    { no: 3, name: "run_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 4, name: "scheduler_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): RemoveRunHistoryRequest {
+    return new RemoveRunHistoryRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): RemoveRunHistoryRequest {
+    return new RemoveRunHistoryRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): RemoveRunHistoryRequest {
+    return new RemoveRunHistoryRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: RemoveRunHistoryRequest | PlainMessage<RemoveRunHistoryRequest> | undefined, b: RemoveRunHistoryRequest | PlainMessage<RemoveRunHistoryRequest> | undefined): boolean {
+    return proto3.util.equals(RemoveRunHistoryRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message agentcompose.v2.RemoveRunHistoryResponse
+ */
+export class RemoveRunHistoryResponse extends Message<RemoveRunHistoryResponse> {
+  constructor(data?: PartialMessage<RemoveRunHistoryResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "agentcompose.v2.RemoveRunHistoryResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): RemoveRunHistoryResponse {
+    return new RemoveRunHistoryResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): RemoveRunHistoryResponse {
+    return new RemoveRunHistoryResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): RemoveRunHistoryResponse {
+    return new RemoveRunHistoryResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: RemoveRunHistoryResponse | PlainMessage<RemoveRunHistoryResponse> | undefined, b: RemoveRunHistoryResponse | PlainMessage<RemoveRunHistoryResponse> | undefined): boolean {
+    return proto3.util.equals(RemoveRunHistoryResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message agentcompose.v2.GetEventStreamCapabilitiesRequest
+ */
+export class GetEventStreamCapabilitiesRequest extends Message<GetEventStreamCapabilitiesRequest> {
+  constructor(data?: PartialMessage<GetEventStreamCapabilitiesRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "agentcompose.v2.GetEventStreamCapabilitiesRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): GetEventStreamCapabilitiesRequest {
+    return new GetEventStreamCapabilitiesRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): GetEventStreamCapabilitiesRequest {
+    return new GetEventStreamCapabilitiesRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): GetEventStreamCapabilitiesRequest {
+    return new GetEventStreamCapabilitiesRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: GetEventStreamCapabilitiesRequest | PlainMessage<GetEventStreamCapabilitiesRequest> | undefined, b: GetEventStreamCapabilitiesRequest | PlainMessage<GetEventStreamCapabilitiesRequest> | undefined): boolean {
+    return proto3.util.equals(GetEventStreamCapabilitiesRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message agentcompose.v2.GetEventStreamCapabilitiesResponse
+ */
+export class GetEventStreamCapabilitiesResponse extends Message<GetEventStreamCapabilitiesResponse> {
+  /**
+   * False when EVENT_STREAM_ENABLED is not set. WatchEvents then returns
+   * FAILED_PRECONDITION.
+   *
+   * @generated from field: bool enabled = 1;
+   */
+  enabled = false;
+
+  /**
+   * Stable event type names this daemon can emit.
+   *
+   * @generated from field: repeated string event_types = 2;
+   */
+  eventTypes: string[] = [];
+
+  /**
+   * @generated from field: uint32 max_subscribers = 3;
+   */
+  maxSubscribers = 0;
+
+  /**
+   * @generated from field: uint32 subscriber_buffer_events = 4;
+   */
+  subscriberBufferEvents = 0;
+
+  /**
+   * @generated from field: uint32 replay_events = 5;
+   */
+  replayEvents = 0;
+
+  /**
+   * @generated from field: uint32 heartbeat_seconds = 6;
+   */
+  heartbeatSeconds = 0;
+
+  constructor(data?: PartialMessage<GetEventStreamCapabilitiesResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "agentcompose.v2.GetEventStreamCapabilitiesResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "enabled", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+    { no: 2, name: "event_types", kind: "scalar", T: 9 /* ScalarType.STRING */, repeated: true },
+    { no: 3, name: "max_subscribers", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
+    { no: 4, name: "subscriber_buffer_events", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
+    { no: 5, name: "replay_events", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
+    { no: 6, name: "heartbeat_seconds", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): GetEventStreamCapabilitiesResponse {
+    return new GetEventStreamCapabilitiesResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): GetEventStreamCapabilitiesResponse {
+    return new GetEventStreamCapabilitiesResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): GetEventStreamCapabilitiesResponse {
+    return new GetEventStreamCapabilitiesResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: GetEventStreamCapabilitiesResponse | PlainMessage<GetEventStreamCapabilitiesResponse> | undefined, b: GetEventStreamCapabilitiesResponse | PlainMessage<GetEventStreamCapabilitiesResponse> | undefined): boolean {
+    return proto3.util.equals(GetEventStreamCapabilitiesResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message agentcompose.v2.WatchEventsRequest
+ */
+export class WatchEventsRequest extends Message<WatchEventsRequest> {
+  /**
+   * Empty selects every project visible to the daemon token. At most 100.
+   *
+   * @generated from field: repeated string project_ids = 1;
+   */
+  projectIds: string[] = [];
+
+  /**
+   * Exact event type or a prefix ending in ".*". Empty selects every
+   * non-log type unless include_logs is true.
+   *
+   * @generated from field: repeated string event_types = 2;
+   */
+  eventTypes: string[] = [];
+
+  /**
+   * @generated from field: agentcompose.v2.EventSeverity min_severity = 3;
+   */
+  minSeverity = EventSeverity.UNSPECIFIED;
+
+  /**
+   * Include log types matched by a wildcard or an empty event_types list.
+   * Explicitly listed log types are always included. Excluding them by default
+   * prevents an accidental run.* subscription from flooding the control plane.
+   *
+   * @generated from field: bool include_logs = 4;
+   */
+  includeLogs = false;
+
+  /**
+   * Opaque cursor from a previous response. Empty starts at the current head.
+   *
+   * @generated from field: string cursor = 5;
+   */
+  cursor = "";
+
+  /**
+   * Requested maximum events in one response. The daemon caps it.
+   *
+   * @generated from field: uint32 max_batch_events = 6;
+   */
+  maxBatchEvents = 0;
+
+  constructor(data?: PartialMessage<WatchEventsRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "agentcompose.v2.WatchEventsRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "project_ids", kind: "scalar", T: 9 /* ScalarType.STRING */, repeated: true },
+    { no: 2, name: "event_types", kind: "scalar", T: 9 /* ScalarType.STRING */, repeated: true },
+    { no: 3, name: "min_severity", kind: "enum", T: proto3.getEnumType(EventSeverity) },
+    { no: 4, name: "include_logs", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+    { no: 5, name: "cursor", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 6, name: "max_batch_events", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): WatchEventsRequest {
+    return new WatchEventsRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): WatchEventsRequest {
+    return new WatchEventsRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): WatchEventsRequest {
+    return new WatchEventsRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: WatchEventsRequest | PlainMessage<WatchEventsRequest> | undefined, b: WatchEventsRequest | PlainMessage<WatchEventsRequest> | undefined): boolean {
+    return proto3.util.equals(WatchEventsRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message agentcompose.v2.WatchEventsResponse
+ */
+export class WatchEventsResponse extends Message<WatchEventsResponse> {
+  /**
+   * @generated from field: repeated agentcompose.v2.StreamEvent events = 1;
+   */
+  events: StreamEvent[] = [];
+
+  /**
+   * Safe resume point: event batches use their last event; HELLO/heartbeat use
+   * the last event successfully sent to this connection, never ahead of unsent
+   * replay or queued events.
+   *
+   * @generated from field: string next_cursor = 2;
+   */
+  nextCursor = "";
+
+  /**
+   * Present for HELLO, heartbeat, gap, and sync-required control frames.
+   *
+   * @generated from field: agentcompose.v2.StreamControl control = 3;
+   */
+  control?: StreamControl;
+
+  constructor(data?: PartialMessage<WatchEventsResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "agentcompose.v2.WatchEventsResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "events", kind: "message", T: StreamEvent, repeated: true },
+    { no: 2, name: "next_cursor", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 3, name: "control", kind: "message", T: StreamControl },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): WatchEventsResponse {
+    return new WatchEventsResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): WatchEventsResponse {
+    return new WatchEventsResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): WatchEventsResponse {
+    return new WatchEventsResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: WatchEventsResponse | PlainMessage<WatchEventsResponse> | undefined, b: WatchEventsResponse | PlainMessage<WatchEventsResponse> | undefined): boolean {
+    return proto3.util.equals(WatchEventsResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message agentcompose.v2.StreamControl
+ */
+export class StreamControl extends Message<StreamControl> {
+  /**
+   * @generated from field: agentcompose.v2.StreamControl.Kind kind = 1;
+   */
+  kind = StreamControl_Kind.UNSPECIFIED;
+
+  /**
+   * @generated from field: string epoch = 2;
+   */
+  epoch = "";
+
+  /**
+   * 当前连接已成功发送的安全恢复点；HELLO 有重放时为客户端请求 cursor。
+   *
+   * @generated from field: string cursor = 3;
+   */
+  cursor = "";
+
+  /**
+   * @generated from field: string replay_floor = 4;
+   */
+  replayFloor = "";
+
+  /**
+   * @generated from field: uint32 heartbeat_seconds = 5;
+   */
+  heartbeatSeconds = 0;
+
+  /**
+   * @generated from field: string reason = 6;
+   */
+  reason = "";
+
+  /**
+   * @generated from field: uint64 dropped_events = 7;
+   */
+  droppedEvents = protoInt64.zero;
+
+  /**
+   * @generated from field: string first_dropped_cursor = 8;
+   */
+  firstDroppedCursor = "";
+
+  /**
+   * @generated from field: string last_dropped_cursor = 9;
+   */
+  lastDroppedCursor = "";
+
+  constructor(data?: PartialMessage<StreamControl>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "agentcompose.v2.StreamControl";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "kind", kind: "enum", T: proto3.getEnumType(StreamControl_Kind) },
+    { no: 2, name: "epoch", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 3, name: "cursor", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 4, name: "replay_floor", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 5, name: "heartbeat_seconds", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
+    { no: 6, name: "reason", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 7, name: "dropped_events", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
+    { no: 8, name: "first_dropped_cursor", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 9, name: "last_dropped_cursor", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): StreamControl {
+    return new StreamControl().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): StreamControl {
+    return new StreamControl().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): StreamControl {
+    return new StreamControl().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: StreamControl | PlainMessage<StreamControl> | undefined, b: StreamControl | PlainMessage<StreamControl> | undefined): boolean {
+    return proto3.util.equals(StreamControl, a, b);
+  }
+}
+
+/**
+ * @generated from enum agentcompose.v2.StreamControl.Kind
+ */
+export enum StreamControl_Kind {
+  /**
+   * @generated from enum value: KIND_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * First frame: epoch, safe cursor, replay floor, heartbeat.
+   *
+   * @generated from enum value: KIND_HELLO = 1;
+   */
+  HELLO = 1,
+
+  /**
+   * @generated from enum value: KIND_HEARTBEAT = 2;
+   */
+  HEARTBEAT = 2,
+
+  /**
+   * @generated from enum value: KIND_SYNC_REQUIRED = 3;
+   */
+  SYNC_REQUIRED = 3,
+
+  /**
+   * @generated from enum value: KIND_GAP = 4;
+   */
+  GAP = 4,
+}
+// Retrieve enum metadata with: proto3.getEnumType(StreamControl_Kind)
+proto3.util.setEnumType(StreamControl_Kind, "agentcompose.v2.StreamControl.Kind", [
+  { no: 0, name: "KIND_UNSPECIFIED" },
+  { no: 1, name: "KIND_HELLO" },
+  { no: 2, name: "KIND_HEARTBEAT" },
+  { no: 3, name: "KIND_SYNC_REQUIRED" },
+  { no: 4, name: "KIND_GAP" },
+]);
+
+/**
+ * @generated from message agentcompose.v2.StreamEvent
+ */
+export class StreamEvent extends Message<StreamEvent> {
+  /**
+   * Stable event identity. Replay can repeat an event, so consumers dedupe by
+   * this value.
+   *
+   * @generated from field: string id = 1;
+   */
+  id = "";
+
+  /**
+   * Opaque resume token for this event.
+   *
+   * @generated from field: string cursor = 2;
+   */
+  cursor = "";
+
+  /**
+   * Monotonic within one daemon epoch. Zero is reserved for control frames.
+   *
+   * @generated from field: uint64 sequence = 3;
+   */
+  sequence = protoInt64.zero;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp occurred_at = 4;
+   */
+  occurredAt?: Timestamp;
+
+  /**
+   * One of run.status, run.event, run.log, scheduler.run.status,
+   * scheduler.event, scheduler.updated, sandbox.status, sandbox.event,
+   * sandbox.cell.output, or sandbox.removed.
+   *
+   * @generated from field: string type = 5;
+   */
+  type = "";
+
+  /**
+   * Empty when the source cannot attribute the event to a project.
+   *
+   * @generated from field: string project_id = 6;
+   */
+  projectId = "";
+
+  /**
+   * @generated from field: agentcompose.v2.EventSeverity severity = 7;
+   */
+  severity = EventSeverity.UNSPECIFIED;
+
+  /**
+   * @generated from oneof agentcompose.v2.StreamEvent.payload
+   */
+  payload: {
+    /**
+     * @generated from field: agentcompose.v2.StreamRunStatus run_status = 10;
+     */
+    value: StreamRunStatus;
+    case: "runStatus";
+  } | {
+    /**
+     * @generated from field: agentcompose.v2.StreamRunLog run_log = 11;
+     */
+    value: StreamRunLog;
+    case: "runLog";
+  } | {
+    /**
+     * @generated from field: agentcompose.v2.RunEvent run_event = 17;
+     */
+    value: RunEvent;
+    case: "runEvent";
+  } | {
+    /**
+     * @generated from field: agentcompose.v2.StreamSchedulerUpdate scheduler_update = 18;
+     */
+    value: StreamSchedulerUpdate;
+    case: "schedulerUpdate";
+  } | {
+    /**
+     * @generated from field: agentcompose.v2.StreamSchedulerRunStatus scheduler_run_status = 12;
+     */
+    value: StreamSchedulerRunStatus;
+    case: "schedulerRunStatus";
+  } | {
+    /**
+     * @generated from field: agentcompose.v2.SchedulerEvent scheduler_event = 13;
+     */
+    value: SchedulerEvent;
+    case: "schedulerEvent";
+  } | {
+    /**
+     * @generated from field: agentcompose.v2.StreamSandboxStatus sandbox_status = 14;
+     */
+    value: StreamSandboxStatus;
+    case: "sandboxStatus";
+  } | {
+    /**
+     * @generated from field: agentcompose.v2.StreamSandboxEvent sandbox_event = 15;
+     */
+    value: StreamSandboxEvent;
+    case: "sandboxEvent";
+  } | {
+    /**
+     * @generated from field: agentcompose.v2.StreamSandboxCellOutput sandbox_cell_output = 16;
+     */
+    value: StreamSandboxCellOutput;
+    case: "sandboxCellOutput";
+  } | {
+    /**
+     * @generated from field: agentcompose.v2.StreamSandboxRemoved sandbox_removed = 19;
+     */
+    value: StreamSandboxRemoved;
+    case: "sandboxRemoved";
+  } | { case: undefined; value?: undefined } = { case: undefined };
+
+  constructor(data?: PartialMessage<StreamEvent>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "agentcompose.v2.StreamEvent";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "cursor", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 3, name: "sequence", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
+    { no: 4, name: "occurred_at", kind: "message", T: Timestamp },
+    { no: 5, name: "type", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 6, name: "project_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 7, name: "severity", kind: "enum", T: proto3.getEnumType(EventSeverity) },
+    { no: 10, name: "run_status", kind: "message", T: StreamRunStatus, oneof: "payload" },
+    { no: 11, name: "run_log", kind: "message", T: StreamRunLog, oneof: "payload" },
+    { no: 17, name: "run_event", kind: "message", T: RunEvent, oneof: "payload" },
+    { no: 18, name: "scheduler_update", kind: "message", T: StreamSchedulerUpdate, oneof: "payload" },
+    { no: 12, name: "scheduler_run_status", kind: "message", T: StreamSchedulerRunStatus, oneof: "payload" },
+    { no: 13, name: "scheduler_event", kind: "message", T: SchedulerEvent, oneof: "payload" },
+    { no: 14, name: "sandbox_status", kind: "message", T: StreamSandboxStatus, oneof: "payload" },
+    { no: 15, name: "sandbox_event", kind: "message", T: StreamSandboxEvent, oneof: "payload" },
+    { no: 16, name: "sandbox_cell_output", kind: "message", T: StreamSandboxCellOutput, oneof: "payload" },
+    { no: 19, name: "sandbox_removed", kind: "message", T: StreamSandboxRemoved, oneof: "payload" },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): StreamEvent {
+    return new StreamEvent().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): StreamEvent {
+    return new StreamEvent().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): StreamEvent {
+    return new StreamEvent().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: StreamEvent | PlainMessage<StreamEvent> | undefined, b: StreamEvent | PlainMessage<StreamEvent> | undefined): boolean {
+    return proto3.util.equals(StreamEvent, a, b);
+  }
+}
+
+/**
+ * @generated from message agentcompose.v2.StreamRunStatus
+ */
+export class StreamRunStatus extends Message<StreamRunStatus> {
+  /**
+   * @generated from field: agentcompose.v2.RunSummary run = 1;
+   */
+  run?: RunSummary;
+
+  /**
+   * @generated from field: agentcompose.v2.RunStatus previous_status = 2;
+   */
+  previousStatus = RunStatus.UNSPECIFIED;
+
+  /**
+   * @generated from field: string cleanup_error = 3;
+   */
+  cleanupError = "";
+
+  /**
+   * @generated from field: string error_stack = 4;
+   */
+  errorStack = "";
+
+  constructor(data?: PartialMessage<StreamRunStatus>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "agentcompose.v2.StreamRunStatus";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "run", kind: "message", T: RunSummary },
+    { no: 2, name: "previous_status", kind: "enum", T: proto3.getEnumType(RunStatus) },
+    { no: 3, name: "cleanup_error", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 4, name: "error_stack", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): StreamRunStatus {
+    return new StreamRunStatus().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): StreamRunStatus {
+    return new StreamRunStatus().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): StreamRunStatus {
+    return new StreamRunStatus().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: StreamRunStatus | PlainMessage<StreamRunStatus> | undefined, b: StreamRunStatus | PlainMessage<StreamRunStatus> | undefined): boolean {
+    return proto3.util.equals(StreamRunStatus, a, b);
+  }
+}
+
+/**
+ * @generated from message agentcompose.v2.StreamRunLog
+ */
+export class StreamRunLog extends Message<StreamRunLog> {
+  /**
+   * @generated from field: string run_id = 1;
+   */
+  runId = "";
+
+  /**
+   * @generated from field: string project_id = 2;
+   */
+  projectId = "";
+
+  /**
+   * @generated from field: string sandbox_id = 3;
+   */
+  sandboxId = "";
+
+  /**
+   * End offset of this chunk in the run log file, usable as FollowRunLogs
+   * start_offset.
+   *
+   * @generated from field: uint64 offset = 4;
+   */
+  offset = protoInt64.zero;
+
+  /**
+   * @generated from field: string stream = 5;
+   */
+  stream = "";
+
+  /**
+   * Legacy text transcript only: the raw text. A structured entry leaves
+   * this empty and carries its content in entry.
+   *
+   * @generated from field: string data = 6;
+   */
+  data = "";
+
+  /**
+   * Encoding of data: "text" for the legacy text transcript. Structured
+   * entries carry their content in entry.
+   *
+   * @generated from field: string format = 7;
+   */
+  format = "";
+
+  /**
+   * The run log entry type: user, text, reasoning, tool_call, tool_result,
+   * usage, error, output, turn_end or truncated. A legacy text transcript
+   * emits "output".
+   *
+   * @generated from field: string entry_type = 8;
+   */
+  entryType = "";
+
+  /**
+   * The complete structured entry. Set for every structured run log entry,
+   * so a subscriber can persist the run's history without FollowRunLogs.
+   * Unset for a legacy text transcript, whose only content is data.
+   *
+   * @generated from field: agentcompose.v2.RunLogEntry entry = 9;
+   */
+  entry?: RunLogEntry;
+
+  constructor(data?: PartialMessage<StreamRunLog>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "agentcompose.v2.StreamRunLog";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "run_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "project_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 3, name: "sandbox_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 4, name: "offset", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
+    { no: 5, name: "stream", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 6, name: "data", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 7, name: "format", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 8, name: "entry_type", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 9, name: "entry", kind: "message", T: RunLogEntry },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): StreamRunLog {
+    return new StreamRunLog().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): StreamRunLog {
+    return new StreamRunLog().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): StreamRunLog {
+    return new StreamRunLog().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: StreamRunLog | PlainMessage<StreamRunLog> | undefined, b: StreamRunLog | PlainMessage<StreamRunLog> | undefined): boolean {
+    return proto3.util.equals(StreamRunLog, a, b);
+  }
+}
+
+/**
+ * @generated from message agentcompose.v2.StreamSchedulerRunStatus
+ */
+export class StreamSchedulerRunStatus extends Message<StreamSchedulerRunStatus> {
+  /**
+   * @generated from field: agentcompose.v2.SchedulerRun run = 1;
+   */
+  run?: SchedulerRun;
+
+  /**
+   * @generated from field: agentcompose.v2.SchedulerRunStatus previous_status = 2;
+   */
+  previousStatus = SchedulerRunStatus.UNSPECIFIED;
+
+  constructor(data?: PartialMessage<StreamSchedulerRunStatus>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "agentcompose.v2.StreamSchedulerRunStatus";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "run", kind: "message", T: SchedulerRun },
+    { no: 2, name: "previous_status", kind: "enum", T: proto3.getEnumType(SchedulerRunStatus) },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): StreamSchedulerRunStatus {
+    return new StreamSchedulerRunStatus().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): StreamSchedulerRunStatus {
+    return new StreamSchedulerRunStatus().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): StreamSchedulerRunStatus {
+    return new StreamSchedulerRunStatus().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: StreamSchedulerRunStatus | PlainMessage<StreamSchedulerRunStatus> | undefined, b: StreamSchedulerRunStatus | PlainMessage<StreamSchedulerRunStatus> | undefined): boolean {
+    return proto3.util.equals(StreamSchedulerRunStatus, a, b);
+  }
+}
+
+/**
+ * @generated from message agentcompose.v2.StreamSchedulerUpdate
+ */
+export class StreamSchedulerUpdate extends Message<StreamSchedulerUpdate> {
+  /**
+   * @generated from field: string scheduler_id = 1;
+   */
+  schedulerId = "";
+
+  /**
+   * @generated from field: string project_id = 2;
+   */
+  projectId = "";
+
+  /**
+   * @generated from field: string agent_name = 3;
+   */
+  agentName = "";
+
+  /**
+   * @generated from field: bool enabled = 4;
+   */
+  enabled = false;
+
+  /**
+   * Set when the change targets one trigger rather than the scheduler itself.
+   *
+   * @generated from field: string trigger_id = 5;
+   */
+  triggerId = "";
+
+  /**
+   * @generated from field: bool trigger_enabled = 6;
+   */
+  triggerEnabled = false;
+
+  /**
+   * scheduler_enabled, scheduler_disabled, trigger_enabled, trigger_disabled,
+   * config_changed, or scheduler_removed.
+   *
+   * @generated from field: string reason = 7;
+   */
+  reason = "";
+
+  constructor(data?: PartialMessage<StreamSchedulerUpdate>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "agentcompose.v2.StreamSchedulerUpdate";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "scheduler_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "project_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 3, name: "agent_name", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 4, name: "enabled", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+    { no: 5, name: "trigger_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 6, name: "trigger_enabled", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+    { no: 7, name: "reason", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): StreamSchedulerUpdate {
+    return new StreamSchedulerUpdate().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): StreamSchedulerUpdate {
+    return new StreamSchedulerUpdate().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): StreamSchedulerUpdate {
+    return new StreamSchedulerUpdate().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: StreamSchedulerUpdate | PlainMessage<StreamSchedulerUpdate> | undefined, b: StreamSchedulerUpdate | PlainMessage<StreamSchedulerUpdate> | undefined): boolean {
+    return proto3.util.equals(StreamSchedulerUpdate, a, b);
+  }
+}
+
+/**
+ * @generated from message agentcompose.v2.StreamSandboxStatus
+ */
+export class StreamSandboxStatus extends Message<StreamSandboxStatus> {
+  /**
+   * @generated from field: string sandbox_id = 1;
+   */
+  sandboxId = "";
+
+  /**
+   * @generated from field: string project_id = 2;
+   */
+  projectId = "";
+
+  /**
+   * @generated from field: string title = 3;
+   */
+  title = "";
+
+  /**
+   * @generated from field: string driver = 4;
+   */
+  driver = "";
+
+  /**
+   * @generated from field: string vm_status = 5;
+   */
+  vmStatus = "";
+
+  /**
+   * @generated from field: string previous_vm_status = 6;
+   */
+  previousVmStatus = "";
+
+  /**
+   * @generated from field: string error = 7;
+   */
+  error = "";
+
+  constructor(data?: PartialMessage<StreamSandboxStatus>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "agentcompose.v2.StreamSandboxStatus";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "sandbox_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "project_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 3, name: "title", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 4, name: "driver", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 5, name: "vm_status", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 6, name: "previous_vm_status", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 7, name: "error", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): StreamSandboxStatus {
+    return new StreamSandboxStatus().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): StreamSandboxStatus {
+    return new StreamSandboxStatus().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): StreamSandboxStatus {
+    return new StreamSandboxStatus().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: StreamSandboxStatus | PlainMessage<StreamSandboxStatus> | undefined, b: StreamSandboxStatus | PlainMessage<StreamSandboxStatus> | undefined): boolean {
+    return proto3.util.equals(StreamSandboxStatus, a, b);
+  }
+}
+
+/**
+ * @generated from message agentcompose.v2.StreamSandboxEvent
+ */
+export class StreamSandboxEvent extends Message<StreamSandboxEvent> {
+  /**
+   * @generated from field: string sandbox_id = 1;
+   */
+  sandboxId = "";
+
+  /**
+   * @generated from field: string project_id = 2;
+   */
+  projectId = "";
+
+  /**
+   * @generated from field: string event_id = 3;
+   */
+  eventId = "";
+
+  /**
+   * @generated from field: string type = 4;
+   */
+  type = "";
+
+  /**
+   * @generated from field: string level = 5;
+   */
+  level = "";
+
+  /**
+   * @generated from field: string message = 6;
+   */
+  message = "";
+
+  constructor(data?: PartialMessage<StreamSandboxEvent>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "agentcompose.v2.StreamSandboxEvent";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "sandbox_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "project_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 3, name: "event_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 4, name: "type", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 5, name: "level", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 6, name: "message", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): StreamSandboxEvent {
+    return new StreamSandboxEvent().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): StreamSandboxEvent {
+    return new StreamSandboxEvent().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): StreamSandboxEvent {
+    return new StreamSandboxEvent().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: StreamSandboxEvent | PlainMessage<StreamSandboxEvent> | undefined, b: StreamSandboxEvent | PlainMessage<StreamSandboxEvent> | undefined): boolean {
+    return proto3.util.equals(StreamSandboxEvent, a, b);
+  }
+}
+
+/**
+ * @generated from message agentcompose.v2.StreamSandboxRemoved
+ */
+export class StreamSandboxRemoved extends Message<StreamSandboxRemoved> {
+  /**
+   * @generated from field: string sandbox_id = 1;
+   */
+  sandboxId = "";
+
+  /**
+   * @generated from field: string project_id = 2;
+   */
+  projectId = "";
+
+  constructor(data?: PartialMessage<StreamSandboxRemoved>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "agentcompose.v2.StreamSandboxRemoved";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "sandbox_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "project_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): StreamSandboxRemoved {
+    return new StreamSandboxRemoved().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): StreamSandboxRemoved {
+    return new StreamSandboxRemoved().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): StreamSandboxRemoved {
+    return new StreamSandboxRemoved().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: StreamSandboxRemoved | PlainMessage<StreamSandboxRemoved> | undefined, b: StreamSandboxRemoved | PlainMessage<StreamSandboxRemoved> | undefined): boolean {
+    return proto3.util.equals(StreamSandboxRemoved, a, b);
+  }
+}
+
+/**
+ * @generated from message agentcompose.v2.StreamSandboxCellOutput
+ */
+export class StreamSandboxCellOutput extends Message<StreamSandboxCellOutput> {
+  /**
+   * @generated from field: string sandbox_id = 1;
+   */
+  sandboxId = "";
+
+  /**
+   * @generated from field: string project_id = 2;
+   */
+  projectId = "";
+
+  /**
+   * @generated from field: string cell_id = 3;
+   */
+  cellId = "";
+
+  /**
+   * @generated from field: string stream = 4;
+   */
+  stream = "";
+
+  /**
+   * @generated from field: string data = 5;
+   */
+  data = "";
+
+  constructor(data?: PartialMessage<StreamSandboxCellOutput>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "agentcompose.v2.StreamSandboxCellOutput";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "sandbox_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "project_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 3, name: "cell_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 4, name: "stream", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 5, name: "data", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): StreamSandboxCellOutput {
+    return new StreamSandboxCellOutput().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): StreamSandboxCellOutput {
+    return new StreamSandboxCellOutput().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): StreamSandboxCellOutput {
+    return new StreamSandboxCellOutput().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: StreamSandboxCellOutput | PlainMessage<StreamSandboxCellOutput> | undefined, b: StreamSandboxCellOutput | PlainMessage<StreamSandboxCellOutput> | undefined): boolean {
+    return proto3.util.equals(StreamSandboxCellOutput, a, b);
   }
 }
