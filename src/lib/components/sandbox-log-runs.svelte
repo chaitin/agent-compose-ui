@@ -5,12 +5,7 @@
   import type { AgentStreamState, AgentTranscriptItem } from '$lib/run-stream.svelte';
   import { followRunLogs, runStatusName, sourceName } from '../../api/runs';
   import { RunLogFeed } from '$lib/run-log-feed.svelte';
-  import {
-    RunEventKind,
-    RunStatus,
-    type RunEvent,
-    type RunSummary,
-  } from '../../gen/agentcompose/v2/agentcompose_pb.js';
+  import { RunStatus, type RunSummary } from '../../gen/agentcompose/v2/agentcompose_pb.js';
   import type { SandboxHistoryCell } from '../../api/sessions';
   import { compactIdentifier } from '../../model/identifiers';
   import { timestampToISOString } from '../../model/timestamps';
@@ -19,23 +14,25 @@
   let {
     sandboxId,
     runs,
-    events,
     activeStream,
     legacyCells = [],
     onError,
   }: {
     sandboxId: string;
     runs: RunSummary[];
-    events: RunEvent[];
     activeStream?: AgentStreamState;
     legacyCells?: SandboxHistoryCell[];
     onError?: (message: string) => void;
   } = $props();
 
+  /** 复用 Sandbox 可能有几十上百次运行：首屏只拉最近若干次，避免一次打开大量 FollowRunLogs。 */
+  const INITIAL_RUN_WINDOW = 10;
+
   let query = $state('');
   let loadingEarlier = $state(false);
   let downloading = $state(false);
   let preserveLine = $state(0);
+  let visibleRunCount = $state(INITIAL_RUN_WINDOW);
   /** 新建订阅时加一，让依赖订阅列表的派生值重新计算；每个订阅自己的行变化由它内部的状态驱动。 */
   let feedsVersion = $state(0);
   let anchorBeforeLine = 0;
@@ -48,18 +45,30 @@
   let downloadController: AbortController | null = null;
 
   const chronologicalRuns = $derived([...runs].reverse());
+  const visibleRuns = $derived.by(() => {
+    if (chronologicalRuns.length <= visibleRunCount) return chronologicalRuns;
+    const tail = chronologicalRuns.slice(-visibleRunCount);
+    const tailIds = new Set(tail.map((run) => run.runId));
+    const earlierActive = chronologicalRuns.filter(
+      (run) => !tailIds.has(run.runId) && (run.status === RunStatus.RUNNING || run.status === RunStatus.PENDING),
+    );
+    return earlierActive.length ? [...earlierActive, ...tail] : tail;
+  });
+  const hasHiddenRuns = $derived(chronologicalRuns.length > visibleRuns.length);
   const sections = $derived(
     [
-      ...chronologicalRuns.map((run) => ({ createdAt: timestampToISOString(run.startedAt || run.createdAt), run })),
-      ...legacyCells
-        .filter((cell) => cell.source.trim() || cell.output.trim())
-        .map((cell) => ({ createdAt: cell.createdAt, cell })),
+      ...visibleRuns.map((run) => ({ createdAt: timestampToISOString(run.startedAt || run.createdAt), run })),
+      ...(hasHiddenRuns
+        ? []
+        : legacyCells
+            .filter((cell) => cell.source.trim() || cell.output.trim())
+            .map((cell) => ({ createdAt: cell.createdAt, cell }))),
     ].sort((left, right) => Date.parse(left.createdAt) - Date.parse(right.createdAt)),
   );
   const lines = $derived(
     sections.flatMap((section) => ('run' in section ? runLines(section.run) : legacyCellLines(section.cell))),
   );
-  const hasEarlier = $derived(chronologicalRuns.some((run) => feedFor(run.runId)?.hasEarlier));
+  const hasEarlier = $derived(hasHiddenRuns || visibleRuns.some((run) => feedFor(run.runId)?.hasEarlier));
 
   onMount(() => () => {
     resetStreams();
@@ -72,7 +81,7 @@
 
   $effect(() => {
     // Subscribe while the workbench is open. A hidden log tab must not delay the tail request.
-    const waiting = chronologicalRuns.filter((run) => !requested.has(run.runId));
+    const waiting = visibleRuns.filter((run) => !requested.has(run.runId));
     if (!waiting.length) return;
     for (const run of waiting) requested.add(run.runId);
     untrack(() => void loadWaiting(waiting));
@@ -87,6 +96,7 @@
     loadVersion += 1;
     resetStreams();
     feedsVersion += 1;
+    visibleRunCount = INITIAL_RUN_WINDOW;
     loadingEarlier = false;
     preserveLine = 0;
     anchorBeforeLine = 0;
@@ -123,13 +133,26 @@
     if (loadingEarlier) return;
     loadingEarlier = true;
     try {
-      for (const run of chronologicalRuns) {
+      let loadedBytes = false;
+      for (const run of visibleRuns) {
         const feed = feeds.get(run.runId);
         if (!feed?.hasEarlier) continue;
         // 插在当前视口上方的行要补偿滚动位置，插在下方的不影响屏幕上的内容。
         const startsAboveAnchor = sectionStartLine(run.runId) < anchorBeforeLine;
         const added = await feed.loadEarlier();
+        if (added > 0) loadedBytes = true;
         if (startsAboveAnchor) preserveLine += added;
+      }
+      if (!loadedBytes && hasHiddenRuns) {
+        const before = lines.length;
+        const nextCount = visibleRunCount + INITIAL_RUN_WINDOW;
+        const nextSlice = chronologicalRuns.slice(-nextCount);
+        const newlyVisible = nextSlice.filter((run) => !requested.has(run.runId));
+        for (const run of newlyVisible) requested.add(run.runId);
+        visibleRunCount = nextCount;
+        await loadWaiting(newlyVisible);
+        const added = lines.length - before;
+        if (added > 0) preserveLine += added;
       }
     } finally {
       loadingEarlier = false;
@@ -169,32 +192,12 @@
   }
 
   function eventLines(runId: string): string[] {
-    const persisted = events
-      .filter(
-        (event) =>
-          event.runId === runId && (event.kind === RunEventKind.AGENT_ACTIVITY || event.kind === RunEventKind.STATUS),
-      )
-      .flatMap((event) => splitLines(formatRunEvent(event)));
-    const live =
-      activeStream?.runId === runId
-        ? activeStream.transcript.flatMap((item) => splitLines(formatTranscriptEvent(item)))
-        : [];
-    return [...persisted, ...live];
+    if (activeStream?.runId !== runId) return [];
+    return activeStream.transcript.flatMap((item) => splitLines(formatTranscriptEvent(item)));
   }
 
   function splitLines(value: string): string[] {
     return value ? value.split('\n') : [];
-  }
-
-  function formatRunEvent(event: RunEvent): string {
-    const at = formatBeijingTime(timestampToISOString(event.createdAt));
-    if (event.kind === RunEventKind.AGENT_ACTIVITY)
-      return `[${at}] ${t('智能体活动')}${event.text ? `\n${event.text.trim()}` : ''}`;
-    const payload = parsePayload(event.payloadJson);
-    const detail = [payload.agent, payload.stopReason, payload.success === true ? t('成功') : '']
-      .filter(Boolean)
-      .join(' · ');
-    return `[${at}] ${t('状态')}${detail ? ` · ${detail}` : ''}`;
   }
 
   function formatTranscriptEvent(event: AgentTranscriptItem): string {
@@ -215,14 +218,6 @@
     if (value.includes('search')) return t('搜索');
     if (value.includes('error') || value.includes('stderr')) return t('错误');
     return t('智能体活动');
-  }
-
-  function parsePayload(value: string): Record<string, unknown> {
-    try {
-      return JSON.parse(value) as Record<string, unknown>;
-    } catch {
-      return {};
-    }
   }
 
   function statusLabel(run: RunSummary): string {

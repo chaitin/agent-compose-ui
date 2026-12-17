@@ -3,9 +3,11 @@
   import { SvelteURLSearchParams } from 'svelte/reactivity';
   import CollectionPage from '$lib/components/collection-page.svelte';
   import CopyableText from '$lib/components/copyable-text.svelte';
+  import LiveStatusPill from '$lib/components/live-status-pill.svelte';
   import StatusBadge from '$lib/components/status-badge.svelte';
   import Timestamp from '$lib/components/timestamp.svelte';
   import { Button } from '$lib/components/ui/button';
+  import { debounce, liveEvents, type LiveNotice } from '$lib/live-events.svelte';
   import { navigate, router } from '$lib/router.svelte';
   import { t } from '$lib/i18n.svelte';
   import { getAutomationTask, listAutomationRuns, type AutomationRun, type AutomationTaskDetail } from '../api/loaders';
@@ -27,13 +29,58 @@
   let refreshing = $state(false);
   let error = $state('');
   let loadVersion = 0;
+  let staleWhileHidden = false;
+  let disposed = false;
 
   onMount(() => {
     const onPop = () => syncFromLocation();
     window.addEventListener('popstate', onPop);
     void load();
-    return () => window.removeEventListener('popstate', onPop);
+    const refreshSoon = debounce(() => void refreshLive(), 500);
+    const unsubscribe = liveEvents.subscribe({
+      onNotice: (notice) => {
+        if (matchesTask(notice)) refreshSoon();
+      },
+      onResync: refreshSoon,
+    });
+    const onVisible = () => {
+      if (!document.hidden && staleWhileHidden) refreshSoon();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      disposed = true;
+      window.removeEventListener('popstate', onPop);
+      document.removeEventListener('visibilitychange', onVisible);
+      unsubscribe();
+      refreshSoon.cancel();
+    };
   });
+
+  function matchesTask(notice: LiveNotice): boolean {
+    if (notice.type !== 'scheduler.run.status') return false;
+    if (notice.scheduler_id && notice.scheduler_id !== loaderId && (!task || notice.scheduler_id !== task.id))
+      return false;
+    return true;
+  }
+
+  async function refreshLive(): Promise<void> {
+    if (disposed) return;
+    if (document.hidden) {
+      staleWhileHidden = true;
+      return;
+    }
+    if (loading || refreshing) return;
+    staleWhileHidden = false;
+    const version = loadVersion;
+    try {
+      const page = await listAutomationRuns(loaderId, { offset, limit: PAGE_SIZE, status, triggerId });
+      if (disposed || version !== loadVersion) return;
+      runs = page.runs;
+      total = page.total;
+    } catch {
+      // 实时刷新失败不打断当前浏览。
+    }
+  }
 
   async function load(background = false): Promise<void> {
     const version = ++loadVersion;
@@ -128,6 +175,7 @@
   compactHeader
 >
   {#snippet actions()}
+    <LiveStatusPill />
     <Button variant="outline" size="sm" onclick={() => navigate('/automations')}>{t('返回自动化')}</Button>
     <select
       bind:value={status}

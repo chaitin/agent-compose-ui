@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, type Component } from 'svelte';
   import { ModeWatcher } from 'mode-watcher';
   import AppSidebar from '$lib/components/app-sidebar.svelte';
   import AppTopbar from '$lib/components/app-topbar.svelte';
@@ -9,29 +9,83 @@
   import { router, matchDetail } from '$lib/router.svelte';
   import { i18n, t } from '$lib/i18n.svelte';
 
-  import Runs from './routes/Runs.svelte';
-  import Projects from './routes/Projects.svelte';
-  import Automations from './routes/Automations.svelte';
-  import AutomationRuns from './routes/AutomationRuns.svelte';
-  import AutomationRunDetail from './routes/AutomationRunDetail.svelte';
   import Sandboxes from './routes/Sandboxes.svelte';
-  import SandboxDetail from './routes/SandboxDetail.svelte';
-  import RunDetail from './routes/RunDetail.svelte';
-  import Settings from './routes/Settings.svelte';
-  import Images from './routes/Images.svelte';
-  import Capabilities from './routes/Capabilities.svelte';
-  import SpecResources from './routes/SpecResources.svelte';
-  import Caches from './routes/Caches.svelte';
-  import EventDetail from './routes/EventDetail.svelte';
-  import Events from './routes/Events.svelte';
   import Login from './routes/Login.svelte';
-  import Audit from './routes/Audit.svelte';
-  import AccountTokens from './routes/AccountTokens.svelte';
-  import AccountInfo from './routes/AccountInfo.svelte';
   import { getAuthStatus, logout, type AuthStatus } from './api/auth';
   import { getHealthStatus, type HealthStatus } from './api/health';
   import { versionLabel } from './model/presentation';
   import { normalizeAppLocation } from './paths';
+
+  type RouteId =
+    | 'sandboxes'
+    | 'runs'
+    | 'projects'
+    | 'automation-run-detail'
+    | 'automation-runs'
+    | 'automations'
+    | 'event-detail'
+    | 'events'
+    | 'sandbox-detail'
+    | 'run-detail'
+    | 'caches'
+    | 'audit'
+    | 'account-tokens'
+    | 'account-info'
+    | 'settings'
+    | 'images'
+    | 'capabilities'
+    | 'spec-resources';
+
+  type RouteComponent = Component<Record<string, unknown>>;
+  type MatchedRoute = { id: RouteId; props: Record<string, unknown>; keyByPath: boolean };
+
+  const routeCache: Partial<Record<RouteId, RouteComponent>> = {
+    sandboxes: Sandboxes as RouteComponent,
+  };
+  const routeLoaders: Record<Exclude<RouteId, 'sandboxes'>, () => Promise<{ default: RouteComponent }>> = {
+    runs: () => import('./routes/Runs.svelte') as Promise<{ default: RouteComponent }>,
+    projects: () => import('./routes/Projects.svelte') as Promise<{ default: RouteComponent }>,
+    'automation-run-detail': () =>
+      import('./routes/AutomationRunDetail.svelte') as Promise<{ default: RouteComponent }>,
+    'automation-runs': () => import('./routes/AutomationRuns.svelte') as Promise<{ default: RouteComponent }>,
+    automations: () => import('./routes/Automations.svelte') as Promise<{ default: RouteComponent }>,
+    'event-detail': () => import('./routes/EventDetail.svelte') as Promise<{ default: RouteComponent }>,
+    events: () => import('./routes/Events.svelte') as Promise<{ default: RouteComponent }>,
+    'sandbox-detail': () => import('./routes/SandboxDetail.svelte') as Promise<{ default: RouteComponent }>,
+    'run-detail': () => import('./routes/RunDetail.svelte') as Promise<{ default: RouteComponent }>,
+    caches: () => import('./routes/Caches.svelte') as Promise<{ default: RouteComponent }>,
+    audit: () => import('./routes/Audit.svelte') as Promise<{ default: RouteComponent }>,
+    'account-tokens': () => import('./routes/AccountTokens.svelte') as Promise<{ default: RouteComponent }>,
+    'account-info': () => import('./routes/AccountInfo.svelte') as Promise<{ default: RouteComponent }>,
+    settings: () => import('./routes/Settings.svelte') as Promise<{ default: RouteComponent }>,
+    images: () => import('./routes/Images.svelte') as Promise<{ default: RouteComponent }>,
+    capabilities: () => import('./routes/Capabilities.svelte') as Promise<{ default: RouteComponent }>,
+    'spec-resources': () => import('./routes/SpecResources.svelte') as Promise<{ default: RouteComponent }>,
+  };
+
+  function matchRoute(path: string, runId: string | null, sandboxId: string | null): MatchedRoute {
+    if (path === '/agent-runs') return { id: 'runs', props: {}, keyByPath: false };
+    if (path.startsWith('/projects') || path.startsWith('/agents'))
+      return { id: 'projects', props: {}, keyByPath: false };
+    if (path.startsWith('/automation-runs/')) return { id: 'automation-run-detail', props: {}, keyByPath: true };
+    if (/^\/automations\/[^/]+\/runs$/.test(path)) return { id: 'automation-runs', props: {}, keyByPath: true };
+    if (path.startsWith('/automations')) return { id: 'automations', props: {}, keyByPath: false };
+    if (path.startsWith('/events/') || path.startsWith('/tasks/'))
+      return { id: 'event-detail', props: {}, keyByPath: false };
+    if (path.startsWith('/events')) return { id: 'events', props: {}, keyByPath: false };
+    if (sandboxId) return { id: 'sandbox-detail', props: {}, keyByPath: false };
+    if (runId) return { id: 'run-detail', props: {}, keyByPath: false };
+    if (path.startsWith('/settings/caches')) return { id: 'caches', props: {}, keyByPath: false };
+    if (path.startsWith('/audit')) return { id: 'audit', props: {}, keyByPath: false };
+    if (path.startsWith('/account/tokens')) return { id: 'account-tokens', props: {}, keyByPath: false };
+    if (path === '/account') return { id: 'account-info', props: {}, keyByPath: false };
+    if (path.startsWith('/settings')) return { id: 'settings', props: {}, keyByPath: false };
+    if (path.startsWith('/images')) return { id: 'images', props: {}, keyByPath: false };
+    if (path.startsWith('/capabilities')) return { id: 'capabilities', props: {}, keyByPath: false };
+    if (path.startsWith('/mcp')) return { id: 'spec-resources', props: { kind: 'mcp' }, keyByPath: false };
+    if (path.startsWith('/skills')) return { id: 'spec-resources', props: { kind: 'skills' }, keyByPath: false };
+    return { id: 'sandboxes', props: {}, keyByPath: false };
+  }
 
   const STORAGE_KEY = 'ac.sidebarCollapsed';
   let collapsed = $state(false);
@@ -49,10 +103,15 @@
     const onResize = () => {
       if (window.innerWidth < 1440 && localStorage.getItem(STORAGE_KEY) === null) collapsed = true;
     };
+    const onVisible = () => {
+      if (!document.hidden && auth && (!auth.enabled || auth.loggedIn)) void refreshHealth();
+    };
     window.addEventListener('resize', onResize);
+    document.addEventListener('visibilitychange', onVisible);
     void bootstrap();
     return () => {
       window.removeEventListener('resize', onResize);
+      document.removeEventListener('visibilitychange', onVisible);
       window.clearInterval(healthTimer);
     };
   });
@@ -81,7 +140,9 @@
   function startHealth() {
     window.clearInterval(healthTimer);
     void refreshHealth();
-    healthTimer = window.setInterval(refreshHealth, 10_000);
+    healthTimer = window.setInterval(() => {
+      if (!document.hidden) void refreshHealth();
+    }, 10_000);
   }
 
   async function refreshHealth(): Promise<void> {
@@ -120,12 +181,40 @@
   const p = $derived(router.path);
   const runDetailId = $derived(matchDetail('/runs', p));
   const sandboxDetailId = $derived(matchDetail('/sandboxes', p));
+  const route = $derived(matchRoute(p, runDetailId, sandboxDetailId));
   const tabs = $derived(sectionTabs(p));
   const healthText = $derived(
     health
       ? `${versionLabel(health.version)} · CPU ${health.processCpuPercent.toFixed(0)}% · ${(health.processRssBytes / 1024 / 1024).toFixed(0)}M`
       : t('连接中'),
   );
+  let loadedRoute = $state<{ id: RouteId; component: RouteComponent }>({
+    id: 'sandboxes',
+    component: Sandboxes as RouteComponent,
+  });
+  let routeError = $state('');
+
+  $effect(() => {
+    const id = route.id;
+    routeError = '';
+    const cached = routeCache[id];
+    if (cached) {
+      loadedRoute = { id, component: cached };
+      return;
+    }
+    let cancelled = false;
+    void routeLoaders[id as Exclude<RouteId, 'sandboxes'>]()
+      .then((module) => {
+        routeCache[id] = module.default;
+        if (!cancelled) loadedRoute = { id, component: module.default };
+      })
+      .catch((cause) => {
+        if (!cancelled) routeError = cause instanceof Error ? cause.message : t('请求失败');
+      });
+    return () => {
+      cancelled = true;
+    };
+  });
 
   $effect(() => {
     void p;
@@ -194,45 +283,22 @@
         data-scroll-root
         class="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain pb-[env(safe-area-inset-bottom)]"
       >
-        {#if p === '/agent-runs'}
-          <Runs />
-        {:else if p.startsWith('/projects') || p.startsWith('/agents')}
-          <Projects />
-        {:else if p.startsWith('/automation-runs/')}
-          {#key p}<AutomationRunDetail />{/key}
-        {:else if /^\/automations\/[^/]+\/runs$/.test(p)}
-          {#key p}<AutomationRuns />{/key}
-        {:else if p.startsWith('/automations')}
-          <Automations />
-        {:else if p.startsWith('/events/') || p.startsWith('/tasks/')}
-          <EventDetail />
-        {:else if p.startsWith('/events')}
-          <Events />
-        {:else if sandboxDetailId}
-          <SandboxDetail />
-        {:else if runDetailId}
-          <RunDetail />
-        {:else if p.startsWith('/settings/caches')}
-          <Caches />
-        {:else if p.startsWith('/audit')}
-          <Audit />
-        {:else if p.startsWith('/account/tokens')}
-          <AccountTokens />
-        {:else if p === '/account'}
-          <AccountInfo />
-        {:else if p.startsWith('/settings')}
-          <Settings />
-        {:else if p.startsWith('/images')}
-          <Images />
-        {:else if p.startsWith('/capabilities')}
-          <Capabilities />
-        {:else if p.startsWith('/mcp')}
-          <SpecResources kind="mcp" />
-        {:else if p.startsWith('/skills')}
-          <SpecResources kind="skills" />
+        {#if routeError}
+          <div class="p-6 text-sm text-destructive">
+            <p>{routeError}</p>
+            <button class="mt-2 text-primary underline" onclick={() => location.reload()}>{t('重试')}</button>
+          </div>
+        {:else if loadedRoute.id === route.id}
+          {@const Page = loadedRoute.component}
+          {#if route.keyByPath}
+            {#key p}<Page {...route.props} />{/key}
+          {:else}
+            <Page {...route.props} />
+          {/if}
         {:else}
-          <!-- 首页就是活动页；它把地址栏同步成 /sandboxes。 -->
-          <Sandboxes />
+          <div class="flex h-full items-center justify-center text-sm text-muted-foreground">
+            {t('正在加载页面…')}
+          </div>
         {/if}
       </main>
     </div>

@@ -10,7 +10,7 @@
   import { t } from '$lib/i18n.svelte';
   import type { AgentStreamState } from '$lib/run-stream.svelte';
   import { runStatusName } from '../../api/runs';
-  import { RunEventKind, type RunEvent, type RunSummary } from '../../gen/agentcompose/v2/agentcompose_pb.js';
+  import { type RunSummary } from '../../gen/agentcompose/v2/agentcompose_pb.js';
   import type { ConversationTurn } from '../../model/conversation';
   import { compactIdentifier } from '../../model/identifiers';
   import { timestampToISOString } from '../../model/timestamps';
@@ -18,10 +18,9 @@
 
   let {
     runs,
-    events,
     turns,
     activeStream,
-  }: { runs: RunSummary[]; events: RunEvent[]; turns: ConversationTurn[]; activeStream?: AgentStreamState } = $props();
+  }: { runs: RunSummary[]; turns: ConversationTurn[]; activeStream?: AgentStreamState } = $props();
 
   let transcriptNode = $state<HTMLElement | null>(null);
   let followsLatest = $state(true);
@@ -34,9 +33,7 @@
     for (const run of chronologicalRuns) {
       const runTurn = turn(run.runId);
       if (runTurn?.prompt) entries.push({ key: `${run.runId}:prompt`, text: runTurn.prompt });
-      else for (const event of prompts(run.runId)) entries.push({ key: event.id, text: event.text });
       if (runTurn?.output) entries.push({ key: `${run.runId}:output`, text: runTurn.output });
-      else for (const event of replies(run.runId)) entries.push({ key: event.id, text: event.text });
       if (activeStream?.runId === run.runId && activeStream.output)
         entries.push({ key: `${run.runId}:active`, text: activeStream.output });
       if (run.error) entries.push({ key: `${run.runId}:error`, text: run.error });
@@ -50,25 +47,13 @@
   const matchOffsets = $derived(textMatchOffsets(searchableEntries, searchQuery));
 
   $effect(() => {
-    const key = `${events.length}:${activeStream?.output.length ?? 0}:${activeStream?.transcript.length ?? 0}`;
+    const key = `${turns.length}:${activeStream?.output.length ?? 0}:${activeStream?.transcript.length ?? 0}`;
     if (key && followsLatest)
       requestAnimationFrame(() => transcriptNode?.scrollTo({ top: transcriptNode.scrollHeight }));
   });
 
-  function runEvents(runId: string): RunEvent[] {
-    return events.filter((event) => event.runId === runId);
-  }
-
-  function prompts(runId: string): RunEvent[] {
-    return runEvents(runId).filter((event) => event.kind === RunEventKind.USER_MESSAGE);
-  }
-
   function turn(runId: string): ConversationTurn | undefined {
     return turns.find((item) => item.runId === runId);
-  }
-
-  function replies(runId: string): RunEvent[] {
-    return runEvents(runId).filter((event) => event.kind === RunEventKind.AGENT_MESSAGE);
   }
 
   function trackScroll(): void {
@@ -141,18 +126,7 @@
                 matchOffset={matchOffsets.offsets.get(`${run.runId}:prompt`) ?? 0}
                 {activeMatch}
               /></pre>
-          </div>{:else}{#each prompts(run.runId) as event (event.id)}<div
-              data-message-role="user"
-              data-message-content
-              class="ml-auto w-fit max-w-[88%] rounded-lg bg-muted px-4 py-3 font-mono text-sm text-foreground"
-            >
-              <pre class="whitespace-pre-wrap break-words">› <SearchableText
-                  text={event.text}
-                  query={searchQuery}
-                  matchOffset={matchOffsets.offsets.get(event.id) ?? 0}
-                  {activeMatch}
-                /></pre>
-            </div>{/each}{/if}
+          </div>{/if}
 
         {#if runTurn?.output}<div
             data-message-role="assistant"
@@ -166,21 +140,7 @@
                 matchOffset={matchOffsets.offsets.get(`${run.runId}:output`) ?? 0}
                 {activeMatch}
               /></pre>
-          </div>{:else}{#each replies(run.runId) as event (event.id)}
-            <div
-              data-message-role="assistant"
-              data-message-content
-              class="mr-auto mt-3 max-w-full border-l-2 border-success/50 pl-4"
-            >
-              <div class="mb-1 text-[11px] text-success">{t('智能体输出')}</div>
-              <pre class="whitespace-pre-wrap break-words text-sm leading-6 text-foreground"><ConversationText
-                  text={event.text}
-                  query={searchQuery}
-                  matchOffset={matchOffsets.offsets.get(event.id) ?? 0}
-                  {activeMatch}
-                /></pre>
-            </div>
-          {/each}{/if}
+          </div>{/if}
         {#if activeStream?.runId === run.runId && activeStream.running && activeStream.output}<div
             data-message-role="assistant"
             data-message-content

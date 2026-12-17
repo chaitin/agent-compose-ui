@@ -5,6 +5,7 @@
   import RunTable from '$lib/components/runs/run-table.svelte';
   import RunInspector from '$lib/components/runs/run-inspector.svelte';
   import EmptyState from '$lib/components/empty-state.svelte';
+  import LiveStatusPill from '$lib/components/live-status-pill.svelte';
   import { navigate, router } from '$lib/router.svelte';
   import { t } from '$lib/i18n.svelte';
   import { getRun, listRunActors, listRunsPage, stopRun, type RunActor } from '../api/runs';
@@ -26,8 +27,8 @@
   /** 收到实时通知时只按通知刷新，定时刷新退成兜底。 */
   const LIVE_REFRESH_MS = 60_000;
   const NOTICE_DEBOUNCE_MS = 400;
-  /** 通知说明运行状态变了，计数也跟着变：按通知刷新时计数最多每 5 秒重算一次。 */
-  const LIVE_COUNTS_REFRESH_MS = 5_000;
+  /** 通知说明运行状态变了，计数也跟着变：按通知刷新时计数最多每 20 秒重算一次，减少 5 次 COUNT 压力。 */
+  const LIVE_COUNTS_REFRESH_MS = 20_000;
   /** 状态计数是 5 次 COUNT，比列表贵得多：只在打开和切换筛选时算，自动刷新时最多每分钟一次。 */
   const COUNTS_REFRESH_MS = 60_000;
   /** J/K 快速翻行时，停下来才加载检查器，翻过去的行不发请求。 */
@@ -130,9 +131,13 @@
       .catch(() => (actorsRequested = false));
   }
 
-  async function fetchCounts(target: RunListQuery, at: number): Promise<Partial<Record<RunStatusFilter, number>>> {
+  async function fetchCounts(
+    target: RunListQuery,
+    at: number,
+    skipStatus?: RunStatusFilter,
+  ): Promise<Partial<Record<RunStatusFilter, number>>> {
     const entries = await Promise.all(
-      RUN_STATUS_FILTERS.map(async ({ value }) => {
+      RUN_STATUS_FILTERS.filter(({ value }) => value !== skipStatus).map(async ({ value }) => {
         const page = await listRunsPage({ ...runFilterFor(target, at, value), limit: 1 });
         return [value, page.total] as const;
       }),
@@ -149,12 +154,12 @@
     try {
       const [page, nextCounts] = await Promise.all([
         listRunsPage({ ...runFilterFor(target, at), limit: PAGE_SIZE }),
-        fetchCounts(target, at),
+        fetchCounts(target, at, target.status),
       ]);
       if (version !== listVersion) return;
       runs = page.runs;
       total = page.total;
-      counts = nextCounts;
+      counts = { ...nextCounts, [target.status]: page.total };
       countsAt = at;
       refreshedAt = at;
       now = at;
@@ -187,11 +192,11 @@
     try {
       const [page, nextCounts] = await Promise.all([
         listRunsPage({ ...runFilterFor(target, at), limit: paged ? 1 : PAGE_SIZE }),
-        countsDue ? fetchCounts(target, at) : Promise.resolve(null),
+        countsDue ? fetchCounts(target, at, target.status) : Promise.resolve(null),
       ]);
       if (version !== listVersion) return;
       if (nextCounts) {
-        counts = nextCounts;
+        counts = { ...nextCounts, [target.status]: page.total };
         countsAt = at;
       }
       if (paged) {
@@ -203,7 +208,12 @@
       now = at;
       const current = runs.find((run) => run.runId === selectedId);
       if (current && wide && activityFeed) openActivityFeed(current);
-      if (current?.status === RunStatus.RUNNING || current?.status === RunStatus.PENDING)
+      if (
+        current &&
+        (current.status === RunStatus.RUNNING ||
+          current.status === RunStatus.PENDING ||
+          (detail?.summary?.runId === current.runId && detail.summary.status !== current.status))
+      )
         void refreshLiveInspector(current);
     } catch {
       // 刷新失败不打断当前浏览，下次定时刷新再试。
@@ -278,7 +288,10 @@
       activityFeed = new RunActivityFeed(run.runId, run.projectId, INSPECTOR_EVENTS);
     }
     activityStatus = run.status;
-    void activityFeed?.start(run.status === RunStatus.RUNNING || run.status === RunStatus.PENDING);
+    void activityFeed?.start(run.status === RunStatus.RUNNING || run.status === RunStatus.PENDING, {
+      finalSeq: run.logSummary?.lastSeq,
+      hasLogSummary: Boolean(run.logSummary),
+    });
   }
 
   function closeActivityFeed(): void {
@@ -377,6 +390,7 @@
         <span class="hidden xl:inline"
           ><kbd class="rounded border border-input px-1 font-mono">↵</kbd> {t('打开详情')}</span
         >
+        <LiveStatusPill showPolling />
         <span class="ml-auto tabular-nums">{t('显示 {shown} / {total}', { shown: runs.length, total })}</span>
       </footer>
     </section>

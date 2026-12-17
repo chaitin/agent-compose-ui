@@ -7,6 +7,7 @@
   import ExternalLink from '@lucide/svelte/icons/external-link';
   import Search from '@lucide/svelte/icons/search';
   import EmptyState from '$lib/components/empty-state.svelte';
+  import LiveStatusPill from '$lib/components/live-status-pill.svelte';
   import CopyableText from '$lib/components/copyable-text.svelte';
   import StatusBadge from '$lib/components/status-badge.svelte';
   import { Button } from '$lib/components/ui/button';
@@ -14,7 +15,8 @@
   import { t } from '$lib/i18n.svelte';
   import { listAllSandboxContexts, listSandboxContexts, type SandboxContext } from '../api/sessions';
   import { listRunsPage } from '../api/runs';
-  import { listProjectSummaries, listProjectViews } from '../api/projects';
+  import { listProjectAgentContext } from '../api/agents';
+  import { listProjectSummaries } from '../api/projects';
   import { resolveResource } from '../api/resources';
   import { listSandboxActivity } from '../api/tasks';
   import { ResourceKind, type RunSummary } from '../gen/agentcompose/v2/agentcompose_pb.js';
@@ -82,13 +84,19 @@
   /** 实时通知攒一会儿再刷新：一次执行会连着发 sandbox、运行、自动化好几条通知。 */
   const LIVE_REFRESH_DEBOUNCE_MS = 1_500;
   /** 通知里提到的 sandbox；为 null 时表示可能漏了通知，整页都要重查。 */
-  let changedSandboxIds: string[] | null = [];
+  let changedSandboxIds: Record<string, true> | null = {};
+  /** 每次主动加载（切换筛选、翻页、手动刷新）递增，避免在途的实时刷新写回旧条件的结果。 */
+  let pageVersion = 0;
+  let liveRefreshing = false;
+  let liveRetryTimer = 0;
   /** 离开页面后，还在路上的实时刷新不再写状态（applyPage 会改地址栏）。 */
   let disposed = false;
 
+  let projectAgentsLoaded = false;
+
   onMount(() => {
     void start();
-    void loadProjectAgents();
+    if (agentName) void loadProjectAgents();
     const refreshSoon = debounce(() => void refreshLive(), LIVE_REFRESH_DEBOUNCE_MS);
     const unsubscribe = liveEvents.subscribe({
       onNotice: (notice) => {
@@ -100,13 +108,14 @@
       },
     });
     const onVisible = () => {
-      if (!document.hidden && (changedSandboxIds === null || changedSandboxIds.length)) refreshSoon();
+      if (!document.hidden && (changedSandboxIds === null || Object.keys(changedSandboxIds).length > 0)) refreshSoon();
     };
     document.addEventListener('visibilitychange', onVisible);
     return () => {
       disposed = true;
       unsubscribe();
       refreshSoon.cancel();
+      window.clearTimeout(liveRetryTimer);
       document.removeEventListener('visibilitychange', onVisible);
     };
   });
@@ -117,7 +126,7 @@
     if (projectId && notice.project_id && notice.project_id !== projectId) return false;
     const ids = notice.sandbox_ids ?? [];
     if (!ids.length) return false;
-    if (changedSandboxIds) changedSandboxIds.push(...ids);
+    if (changedSandboxIds) for (const id of ids) changedSandboxIds[id] = true;
     return true;
   }
 
@@ -127,22 +136,30 @@
    */
   async function refreshLive(): Promise<void> {
     if (disposed || document.hidden) return;
-    if (loading || refreshing) {
-      window.setTimeout(() => void refreshLive(), LIVE_REFRESH_DEBOUNCE_MS);
+    if (loading || refreshing || liveRefreshing) {
+      window.clearTimeout(liveRetryTimer);
+      liveRetryTimer = window.setTimeout(() => void refreshLive(), LIVE_REFRESH_DEBOUNCE_MS);
       return;
     }
+    const version = pageVersion;
     const changed = changedSandboxIds;
-    changedSandboxIds = [];
+    changedSandboxIds = {};
+    liveRefreshing = true;
     try {
       const response = await loadPage(!status && offset === 0);
-      if (disposed) return;
+      if (disposed || version !== pageVersion) return;
       applyPage(response);
       const visible = [...response.running, ...response.sessions];
-      await loadActivity(visible);
-      const stale = changed ? visible.filter((item) => changed.includes(item.id)) : visible;
+      const stale = changed ? visible.filter((item) => Boolean(changed[item.id])) : visible;
+      const staleIds = new Set(stale.map((item) => item.id));
+      const unloaded = visible.filter((item) => !staleIds.has(item.id));
+      if (unloaded.length) await loadActivity(unloaded);
+      if (disposed || version !== pageVersion) return;
       if (stale.length) await reloadActivity(stale);
     } catch {
       // 实时刷新失败不打断浏览；下一条通知或手动刷新再试。
+    } finally {
+      liveRefreshing = false;
     }
   }
 
@@ -166,15 +183,22 @@
   }
 
   async function loadProjectAgents(): Promise<void> {
+    if (projectAgentsLoaded) return;
+    projectAgentsLoaded = true;
     try {
-      projectAgents = (await listProjectViews())
-        .map((project) => ({
-          projectId: project.projectId,
-          projectName: project.name,
-          agents: project.agents.map((agent) => agent.agentName),
-        }))
-        .filter((group) => group.agents.length);
+      const context = await listProjectAgentContext();
+      const grouped: Record<string, { projectId: string; projectName: string; agents: string[] }> = {};
+      for (const agent of context.agents) {
+        let group = grouped[agent.projectId];
+        if (!group) {
+          group = { projectId: agent.projectId, projectName: agent.projectName, agents: [] };
+          grouped[agent.projectId] = group;
+        }
+        if (!group.agents.includes(agent.agentName)) group.agents.push(agent.agentName);
+      }
+      projectAgents = Object.values(grouped).filter((group) => group.agents.length);
     } catch {
+      projectAgentsLoaded = false;
       projectAgents = [];
     }
   }
@@ -203,11 +227,13 @@
   }
 
   async function load(background = false): Promise<void> {
+    const version = ++pageVersion;
     if (background) refreshing = true;
     else loading = true;
     error = '';
     try {
       const response = await loadPage(!status && offset === 0);
+      if (version !== pageVersion) return;
       const running = response.running;
       applyPage(response);
       // 手动刷新时重新统计；翻页时沿用已经查过的 sandbox。
@@ -218,10 +244,12 @@
       }
       void loadActivity([...running, ...response.sessions]);
     } catch (cause) {
-      error = cause instanceof Error ? cause.message : t('请求失败');
+      if (version === pageVersion) error = cause instanceof Error ? cause.message : t('请求失败');
     } finally {
-      loading = false;
-      refreshing = false;
+      if (version === pageVersion) {
+        loading = false;
+        refreshing = false;
+      }
     }
   }
 
@@ -273,18 +301,37 @@
 
   async function loadRunStats(items: SandboxContext[], reload = false): Promise<void> {
     const queue = reload ? [...items] : items.filter((item) => !runStats[item.id]);
+    if (!queue.length) return;
+    let pending: Record<string, { total: number; latest: RunSummary | undefined }> = {};
+    let flushTimer = 0;
+    const flush = () => {
+      window.clearTimeout(flushTimer);
+      flushTimer = 0;
+      if (!Object.keys(pending).length) return;
+      runStats = { ...runStats, ...pending };
+      pending = {};
+    };
+    const scheduleFlush = () => {
+      if (flushTimer) return;
+      flushTimer = window.setTimeout(flush, 100);
+    };
     const worker = async (): Promise<void> => {
       for (let item = queue.shift(); item; item = queue.shift()) {
         const id = item.id;
         try {
           const page = await listRunsPage({ sandboxId: id, limit: 1 });
-          runStats = { ...runStats, [id]: { total: page.total, latest: page.runs[0] } };
+          pending[id] = { total: page.total, latest: page.runs[0] };
         } catch {
-          runStats = { ...runStats, [id]: { total: 0, latest: undefined } };
+          pending[id] = { total: 0, latest: undefined };
         }
+        scheduleFlush();
       }
     };
-    await Promise.all(Array.from({ length: RUN_STATS_CONCURRENCY }, worker));
+    try {
+      await Promise.all(Array.from({ length: RUN_STATS_CONCURRENCY }, worker));
+    } finally {
+      flush();
+    }
   }
 
   function selectProject(): void {
@@ -469,6 +516,8 @@
       value={agentName ? agentValue(projectId, agentName) : ''}
       aria-label={t('按智能体筛选')}
       class="{control} w-48"
+      onfocus={() => void loadProjectAgents()}
+      onpointerdown={() => void loadProjectAgents()}
       onchange={(event) => selectAgent(event.currentTarget.value)}
     >
       <option value="">{t('全部智能体')}</option>
@@ -499,6 +548,7 @@
     </form>
     <div class="ml-auto flex items-center gap-1.5 text-[11px] text-faint">
       {#if agentScanTruncated}<span>{t('Sandbox 太多，只在最近的一部分里筛选了智能体')}</span>{/if}
+      <LiveStatusPill />
       <span class="tabular-nums"
         >{total ? `${offset + 1}–${offset + sandboxes.length} / ${total}` : t('共 {total} 个', { total })}</span
       >

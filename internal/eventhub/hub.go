@@ -134,7 +134,11 @@ func (h *Hub) unsubscribe(ch chan Message) {
 	}
 	delete(h.subscribers, ch)
 	close(ch)
-	if len(h.subscribers) == 0 && h.cancel != nil && !h.closed {
+	h.scheduleIdleIfEmpty()
+}
+
+func (h *Hub) scheduleIdleIfEmpty() {
+	if len(h.subscribers) == 0 && h.cancel != nil && !h.closed && h.idle == nil {
 		h.idle = time.AfterFunc(h.options.Linger, h.stopIfIdle)
 	}
 }
@@ -194,6 +198,7 @@ func (h *Hub) send(message Message) {
 			close(ch)
 		}
 	}
+	h.scheduleIdleIfEmpty()
 }
 
 func (h *Hub) setAvailable(generation uint64, available bool) {
@@ -271,7 +276,10 @@ func (h *Hub) watch(ctx context.Context, generation uint64, types []string, hear
 			case agentcomposev2.StreamControl_KIND_HELLO:
 				connected()
 				h.setAvailable(generation, true)
-			case agentcomposev2.StreamControl_KIND_SYNC_REQUIRED, agentcomposev2.StreamControl_KIND_GAP:
+			case agentcomposev2.StreamControl_KIND_SYNC_REQUIRED:
+				*cursor = control.GetCursor()
+				h.broadcast(generation, Message{Kind: MessageResync})
+			case agentcomposev2.StreamControl_KIND_GAP:
 				h.broadcast(generation, Message{Kind: MessageResync})
 			}
 		}

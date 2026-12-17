@@ -15,8 +15,8 @@ export type FollowRunLogEntriesResult =
   | { kind: 'structured'; lastSeq: bigint }
   /**
    * There is no structured log for this run: either it predates run logs
-   * (legacy_format) or the daemon ignored the structured flag. The caller falls
-   * back to the deprecated run events.
+   * (legacy_format) or an older daemon ignored the structured flag and sent
+   * text. The caller falls back to ListRunEvents.
    */
   | { kind: 'legacy' };
 

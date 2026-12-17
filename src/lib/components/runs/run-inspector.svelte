@@ -61,7 +61,7 @@
       <span class="text-faint">·</span><Timestamp value={runStartedAt(run)} />
       <span class="text-faint">·</span><span>{runSourceLabel(run.source)}{trigger ? ` · ${trigger}` : ''}</span>
     </div>
-    <RunLogFacts class="mt-1.5 text-xs text-muted-foreground" summary={run.logSummary} />
+    <RunLogFacts class="mt-1.5 text-xs text-muted-foreground" summary={run.logSummary} incomplete={run.logIncomplete} />
     <div class="mt-3 flex gap-1.5">
       <Button size="sm" onclick={onOpen}>{t('打开详情')}</Button>
       {#if run.sandboxId}<Button size="sm" variant="outline" onclick={onTerminal}>{t('终端')}</Button>{/if}

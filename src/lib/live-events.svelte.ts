@@ -32,6 +32,9 @@ class LiveEvents {
   private listeners = new Set<LiveListener>();
   private lingerTimer = 0;
   private retryTimer = 0;
+  /** 首次建连成功时不触发全量 onResync；只有曾建连后中断/不可用再恢复时才补同步。 */
+  private hasConnected = false;
+  private needsResync = false;
 
   subscribe(listener: LiveListener): () => void {
     this.listeners.add(listener);
@@ -51,9 +54,16 @@ class LiveEvents {
     this.source = source;
     source.addEventListener('state', (event) => {
       const { available } = parse<{ available?: boolean }>(event);
-      const resumed = Boolean(available) && !this.available;
-      this.available = Boolean(available);
-      // 刚恢复实时：轮询停了，中间的变化可能没收到。
+      const next = Boolean(available);
+      const resumed = next && !this.available && this.needsResync;
+      if (next) {
+        this.hasConnected = true;
+        this.needsResync = false;
+      } else if (this.hasConnected) {
+        this.needsResync = true;
+      }
+      this.available = next;
+      // 断线或上游中断后恢复实时：中间的变化可能没收到，通知页面重取。
       if (resumed) this.emit((listener) => listener.onResync?.());
     });
     source.addEventListener('notice', (event) => {
@@ -64,6 +74,7 @@ class LiveEvents {
     source.addEventListener('resync', () => this.emit((listener) => listener.onResync?.()));
     source.onerror = () => {
       // 网络中断时 EventSource 自己重连（CONNECTING）；非 200 应答则不再重连（CLOSED）。
+      if (this.available || this.hasConnected) this.needsResync = true;
       this.available = false;
       if (source.readyState !== EventSource.CLOSED) return;
       this.source = null;
@@ -81,6 +92,8 @@ class LiveEvents {
     window.clearTimeout(this.retryTimer);
     this.retryTimer = 0;
     this.available = false;
+    this.hasConnected = false;
+    this.needsResync = false;
   }
 
   private emit(call: (listener: LiveListener) => void): void {

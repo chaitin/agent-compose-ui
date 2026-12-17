@@ -4,7 +4,6 @@
   import { Button } from '$lib/components/ui/button';
   import RunConversation from '$lib/components/run-conversation.svelte';
   import RunLogPanel from '$lib/components/run-log-panel.svelte';
-  import AgentRecordsPanel from '$lib/components/agent-records-panel.svelte';
   import CopyableText from '$lib/components/copyable-text.svelte';
   import CopyLinkButton from '$lib/components/copy-link-button.svelte';
   import PageContent from '$lib/components/page-content.svelte';
@@ -18,7 +17,7 @@
   import { getRun, runStatusName, stopRun } from '../api/runs';
   import { activitiesWithOutcome, RunActivityFeed } from '$lib/run-activity-feed.svelte';
   import { liveEvents } from '$lib/live-events.svelte';
-  import RunActivityList from '$lib/components/runs/run-activity-list.svelte';
+  import RunActivityGantt from '$lib/components/runs/run-activity-gantt.svelte';
   import RunLogFacts from '$lib/components/runs/run-log-facts.svelte';
   import {
     getSandboxContext,
@@ -51,6 +50,7 @@
   import Square from '@lucide/svelte/icons/square';
   import { t } from '$lib/i18n.svelte';
   import { jupyterEntryHref } from '../model/jupyter';
+  import { timestampToISOString } from '../model/timestamps';
 
   const runId = $derived(matchDetail('/runs', router.path) ?? '');
   let detail = $state<RunDetail | null>(null);
@@ -74,17 +74,59 @@
   let finalizedOperationId = '';
 
   const summary = $derived(detail?.summary);
-  // 活动只在打开「活动」页签时加载：读结构化运行日志，运行中保持跟随；状态变化时从读到的位置续读。
+  // 「运行日志」页签内提供结构化 / 原始日志双视图：结构化视图读结构化运行日志，切离或切到原始日志时暂停流，切回从 lastSeq 续读。
+  let logView = $state<'structured' | 'raw'>('structured');
+  let logViewPinned = false;
   let activityFeed = $state<RunActivityFeed | null>(null);
   let activityFeedFor = '';
+  let activityScrollNode = $state<HTMLElement | null>(null);
+  let activityFollowsLatest = $state(true);
 
   $effect(() => {
-    if (tab !== 'activity' || !summary) return;
-    const { runId: targetRunId, projectId, status } = summary;
-    untrack(() => openActivityFeed(targetRunId, projectId, status));
+    if (tab !== 'logs' || logView !== 'structured' || !summary) {
+      untrack(() => {
+        activityFeed?.pause();
+        activityFeedFor = '';
+      });
+      return;
+    }
+    const { runId: targetRunId, projectId, status, logSummary } = summary;
+    untrack(() => openActivityFeed(targetRunId, projectId, status, logSummary?.lastSeq, Boolean(logSummary)));
   });
 
-  function openActivityFeed(targetRunId: string, projectId: string, status: RunStatus): void {
+  $effect(() => {
+    // 纯命令输出或旧格式纯文本日志没有结构化条目时，自动切到原始日志，除非用户已手动切换过。
+    if (!logViewPinned && tab === 'logs' && logView === 'structured' && activityFeed?.rawOnly) {
+      logView = 'raw';
+    }
+  });
+
+  function chooseLogView(next: 'structured' | 'raw'): void {
+    logViewPinned = true;
+    logView = next;
+  }
+
+  const activityItems = $derived(activitiesWithOutcome(activityFeed, summary));
+
+  $effect(() => {
+    if (tab !== 'logs' || logView !== 'structured' || !activityFollowsLatest || !activityItems.length) return;
+    if (!isActiveRunStatus(summary?.status)) return;
+    requestAnimationFrame(() => activityScrollNode?.scrollTo({ top: activityScrollNode.scrollHeight }));
+  });
+
+  function trackActivityScroll(): void {
+    if (!activityScrollNode) return;
+    activityFollowsLatest =
+      activityScrollNode.scrollHeight - activityScrollNode.scrollTop - activityScrollNode.clientHeight < 72;
+  }
+
+  function openActivityFeed(
+    targetRunId: string,
+    projectId: string,
+    status: RunStatus,
+    finalSeq?: bigint,
+    hasLogSummary = false,
+  ): void {
     const key = `${targetRunId}:${status}`;
     if (key === activityFeedFor) return;
     activityFeedFor = key;
@@ -92,7 +134,7 @@
       activityFeed?.stop();
       activityFeed = new RunActivityFeed(targetRunId, projectId);
     }
-    void activityFeed.start(isActiveRunStatus(status));
+    void activityFeed.start(isActiveRunStatus(status), { finalSeq, hasLogSummary });
   }
 
   const runStream = $derived(runStreams.forRun(runId));
@@ -140,7 +182,13 @@
     loading = true;
     error = '';
     tab = router.path.endsWith('/terminal') ? 'terminal' : 'logs';
+    logView = 'structured';
+    logViewPinned = false;
     window.clearTimeout(statusPollTimer);
+    activityFeed?.stop();
+    activityFeed = null;
+    activityFeedFor = '';
+    activityFollowsLatest = true;
     terminalConnectionVersion += 1;
     terminal?.close();
     terminal = null;
@@ -387,7 +435,7 @@
               >{/if}
             <span>{t('开始')} <Timestamp class="text-foreground/80" value={runStartedAt(summary)} /></span>
             <span>{runSourceLabel(summary.source)}{trigger ? ` · ${trigger}` : ''}</span>
-            <RunLogFacts summary={summary.logSummary} />
+            <RunLogFacts summary={summary.logSummary} incomplete={summary.logIncomplete} />
             {#if detail?.imageRef}<span class="hidden truncate font-mono text-[11px] lg:inline"
                 >{detail.imageRef}{detail.driver ? ` · ${detail.driver}` : ''}</span
               >{/if}
@@ -415,16 +463,40 @@
   {#if loading && !detail}<p class="p-6 text-sm text-muted-foreground">
       {t('正在加载运行详情…')}
     </p>{:else if detail}<PageContent class="flex min-h-0 flex-1 overflow-hidden">
-      <Tabs.Root class="flex h-full min-h-0 w-full flex-col overflow-hidden" value={tab} onValueChange={selectTab}
-        ><Tabs.List data-tab-scroll class="shrink-0 justify-start"
-          ><Tabs.Trigger value="logs">{t('运行日志')}</Tabs.Trigger><Tabs.Trigger value="activity"
-            >{t('活动')}</Tabs.Trigger
-          ><Tabs.Trigger value="records">{t('智能体记录')}</Tabs.Trigger><Tabs.Trigger value="chat"
-            >{t('对话')}</Tabs.Trigger
-          ><Tabs.Trigger value="terminal">{t('终端')}</Tabs.Trigger><Tabs.Trigger value="sandbox"
-            >{t('Sandbox')}</Tabs.Trigger
-          ></Tabs.List
-        >
+      <Tabs.Root class="flex h-full min-h-0 w-full flex-col overflow-hidden" value={tab} onValueChange={selectTab}>
+        <div class="flex shrink-0 flex-wrap items-center justify-between gap-2">
+          <Tabs.List data-tab-scroll class="justify-start"
+            ><Tabs.Trigger value="logs">{t('运行日志')}</Tabs.Trigger><Tabs.Trigger value="chat"
+              >{t('对话')}</Tabs.Trigger
+            ><Tabs.Trigger value="terminal">{t('终端')}</Tabs.Trigger><Tabs.Trigger value="sandbox"
+              >{t('Sandbox')}</Tabs.Trigger
+            ></Tabs.List
+          >
+          {#if tab === 'logs'}
+            <div
+              role="group"
+              aria-label={t('日志视图')}
+              class="inline-flex h-8 items-center rounded-lg bg-muted p-0.5 text-xs text-muted-foreground"
+            >
+              <button
+                type="button"
+                aria-pressed={logView === 'structured'}
+                class="rounded-md px-2.5 py-1 transition-colors {logView === 'structured'
+                  ? 'bg-background font-medium text-foreground shadow-2xs'
+                  : 'hover:text-foreground'}"
+                onclick={() => chooseLogView('structured')}>{t('结构化')}</button
+              >
+              <button
+                type="button"
+                aria-pressed={logView === 'raw'}
+                class="rounded-md px-2.5 py-1 transition-colors {logView === 'raw'
+                  ? 'bg-background font-medium text-foreground shadow-2xs'
+                  : 'hover:text-foreground'}"
+                onclick={() => chooseLogView('raw')}>{t('原始日志')}</button
+              >
+            </div>
+          {/if}
+        </div>
         <Tabs.Content value="chat" class="mt-4 min-h-0 flex-1 overflow-hidden">
           <RunConversation
             turns={conversationTurns}
@@ -444,30 +516,41 @@
             onCancel={() => activeStream && runStreams.cancel(activeStream)}
           />
         </Tabs.Content>
-        <Tabs.Content value="logs" data-run-logs class="mt-4 min-h-0 flex-1 overflow-hidden">
-          {#if summary}<RunLogPanel
-              runId={summary.runId}
-              projectId={summary.projectId}
-              running={summary.status === RunStatus.RUNNING || summary.status === RunStatus.PENDING}
-              onError={(message) => (error = t('日志订阅断开：{error}', { error: message }))}
-            />{/if}
-        </Tabs.Content>
-        <Tabs.Content data-scroll-pane value="activity" class="mt-4 min-h-0 flex-1 overflow-y-auto pr-1">
-          {#if activityFeed?.error}<p class="text-sm text-destructive">{activityFeed.error}</p>{/if}
-          {#if !activityFeed?.loaded}<p class="text-sm text-muted-foreground">
-              {t('加载中…')}
-            </p>{:else if summary}<RunActivityList
-              activities={activitiesWithOutcome(activityFeed, summary)}
-              startedAt={runStartedAt(summary)}
-            />{/if}
-        </Tabs.Content>
-        <Tabs.Content value="records" class="mt-4 min-h-0 flex-1 overflow-hidden">
-          {#if summary?.sandboxId}<AgentRecordsPanel
-              sandboxId={summary.sandboxId}
-              active={tab === 'records'}
-            />{:else}<p class="p-6 text-sm text-muted-foreground">
-              {t('这次运行没有关联的 Sandbox')}
-            </p>{/if}
+        <Tabs.Content value="logs" data-run-logs class="relative mt-4 min-h-0 flex-1 overflow-hidden">
+          {#if logView === 'raw'}
+            {#if summary}<RunLogPanel
+                runId={summary.runId}
+                projectId={summary.projectId}
+                running={summary.status === RunStatus.RUNNING || summary.status === RunStatus.PENDING}
+                onError={(message) => (error = t('日志订阅断开：{error}', { error: message }))}
+              />{/if}
+          {:else}
+            {#if !activityFollowsLatest && isActiveRunStatus(summary?.status)}<Button
+                class="absolute right-4 bottom-4 z-10"
+                size="sm"
+                variant="outline"
+                onclick={() => {
+                  activityFollowsLatest = true;
+                  activityScrollNode?.scrollTo({ top: activityScrollNode.scrollHeight });
+                }}>{t('回到最新')}</Button
+              >{/if}
+            <div
+              bind:this={activityScrollNode}
+              data-scroll-pane
+              class="h-full overflow-y-auto pr-1"
+              onscroll={trackActivityScroll}
+            >
+              {#if activityFeed?.error}<p class="text-sm text-destructive">{activityFeed.error}</p>{/if}
+              {#if !activityFeed?.loaded}<p class="text-sm text-muted-foreground">
+                  {t('加载中…')}
+                </p>{:else if summary}<RunActivityGantt
+                  activities={activityItems}
+                  startedAt={runStartedAt(summary)}
+                  completedAt={timestampToISOString(summary.completedAt || summary.updatedAt)}
+                  running={isActiveRunStatus(summary.status)}
+                />{/if}
+            </div>
+          {/if}
         </Tabs.Content>
         <Tabs.Content value="terminal" class="mt-4 min-h-0 flex-1 overflow-hidden"
           >{#if terminalExpanded}<div class="fixed inset-0 z-40 bg-background/80 backdrop-blur-sm"></div>{/if}

@@ -9,7 +9,9 @@
   import AutomationCollection from '../components/AutomationCollection.svelte';
   import PageHeader from '$lib/components/page-header.svelte';
   import PageContent from '$lib/components/page-content.svelte';
+  import LiveStatusPill from '$lib/components/live-status-pill.svelte';
   import TechnicalDetails from '$lib/components/technical-details.svelte';
+  import { debounce, liveEvents } from '$lib/live-events.svelte';
   import { preloadMonaco } from '$lib/monaco';
   import { navigate, router } from '$lib/router.svelte';
   import {
@@ -122,7 +124,45 @@
       if (splitContainer) configPaneWidth = clampConfigPaneWidth(configPaneWidth);
     };
     window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
+    let disposed = false;
+    let staleWhileHidden = false;
+    let liveRefreshing = false;
+    const refreshLive = async () => {
+      if (disposed || editing) return;
+      if (document.hidden) {
+        staleWhileHidden = true;
+        return;
+      }
+      if (loading || liveRefreshing) return;
+      staleWhileHidden = false;
+      liveRefreshing = true;
+      try {
+        const loadedTasks = await listAutomationTasks();
+        if (!disposed) tasks = loadedTasks;
+      } catch {
+        // 实时刷新失败不打断当前浏览。
+      } finally {
+        liveRefreshing = false;
+      }
+    };
+    const refreshSoon = debounce(() => void refreshLive(), 1_000);
+    const unsubscribe = liveEvents.subscribe({
+      onNotice: (notice) => {
+        if (notice.type === 'scheduler.updated' || notice.type === 'scheduler.run.status') refreshSoon();
+      },
+      onResync: refreshSoon,
+    });
+    const onVisible = () => {
+      if (!document.hidden && staleWhileHidden) refreshSoon();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      disposed = true;
+      window.removeEventListener('resize', onResize);
+      document.removeEventListener('visibilitychange', onVisible);
+      unsubscribe();
+      refreshSoon.cancel();
+    };
   });
 
   $effect(() => {
@@ -360,6 +400,7 @@
   <PageHeader title="自动化" description="管理自动化与执行结果">
     {#snippet actions()}
       {#if !editing}
+        <LiveStatusPill />
         <Button size="sm" onpointerenter={preloadMonaco} onfocus={preloadMonaco} onclick={beginCreate}>
           <Plus class="size-3.5" />
           {t('配置自动化')}

@@ -194,6 +194,92 @@ func TestHubResumesFromCursorAndReportsLostEvents(t *testing.T) {
 	}
 }
 
+func TestHubClearsCursorOnSyncRequiredWithoutResumePoint(t *testing.T) {
+	daemon := &fakeDaemon{enabled: true}
+	reconnected := make(chan struct{}, 1)
+	daemon.script = append(daemon.script,
+		func(ctx context.Context, stream *connect.ServerStream[agentcomposev2.WatchEventsResponse]) error {
+			if err := hello(stream); err != nil {
+				return err
+			}
+			return stream.Send(&agentcomposev2.WatchEventsResponse{NextCursor: "c7"})
+		},
+		func(ctx context.Context, stream *connect.ServerStream[agentcomposev2.WatchEventsResponse]) error {
+			if err := hello(stream); err != nil {
+				return err
+			}
+			return stream.Send(&agentcomposev2.WatchEventsResponse{
+				Control: &agentcomposev2.StreamControl{Kind: agentcomposev2.StreamControl_KIND_SYNC_REQUIRED},
+			})
+		},
+		func(ctx context.Context, stream *connect.ServerStream[agentcomposev2.WatchEventsResponse]) error {
+			reconnected <- struct{}{}
+			if err := hello(stream); err != nil {
+				return err
+			}
+			<-ctx.Done()
+			return nil
+		},
+	)
+	hub := newHub(t, daemon)
+	_, unsubscribe, _ := hub.Subscribe()
+	defer unsubscribe()
+
+	select {
+	case <-reconnected:
+	case <-time.After(waitFor):
+		t.Fatal("hub did not reconnect after SYNC_REQUIRED")
+	}
+	if got := daemon.request(2).GetCursor(); got != "" {
+		t.Fatalf("cursor after SYNC_REQUIRED = %q, want empty", got)
+	}
+}
+
+func TestHubStopsUpstreamAfterDroppingLastSlowSubscriber(t *testing.T) {
+	daemon := &fakeDaemon{enabled: true}
+	upstreamEnded := make(chan struct{}, 1)
+	daemon.script = append(daemon.script, func(ctx context.Context, stream *connect.ServerStream[agentcomposev2.WatchEventsResponse]) error {
+		if err := hello(stream); err != nil {
+			return err
+		}
+		for i := 0; i < subscriberBuffer+8; i++ {
+			if err := stream.Send(&agentcomposev2.WatchEventsResponse{Events: []*agentcomposev2.StreamEvent{
+				{Type: "sandbox.status", Payload: &agentcomposev2.StreamEvent_SandboxStatus{SandboxStatus: &agentcomposev2.StreamSandboxStatus{SandboxId: "s1"}}},
+			}}); err != nil {
+				return err
+			}
+		}
+		<-ctx.Done()
+		upstreamEnded <- struct{}{}
+		return ctx.Err()
+	})
+	mux := http.NewServeMux()
+	mux.Handle(agentcomposev2connect.NewEventServiceHandler(daemon))
+	server := httptest.NewServer(mux)
+	t.Cleanup(server.Close)
+	client := agentcomposev2connect.NewEventServiceClient(server.Client(), server.URL)
+	hub := New(client, slog.New(slog.NewTextHandler(io.Discard, nil)), Options{
+		RetryUnavailable: time.Hour,
+		Linger:           50 * time.Millisecond,
+	})
+	t.Cleanup(hub.Close)
+
+	messages, unsubscribe, ok := hub.Subscribe()
+	if !ok {
+		t.Fatal("hub closed")
+	}
+	defer unsubscribe()
+
+	select {
+	case <-upstreamEnded:
+	case <-time.After(waitFor):
+		t.Fatal("upstream subscription stayed open after dropping the last slow subscriber")
+	}
+	// Drain buffered messages to verify the dropped subscriber channel was closed.
+	for range messages {
+	}
+}
+
 func TestHubStaysUnavailableOnOldDaemons(t *testing.T) {
 	for name, daemon := range map[string]agentcomposev2connect.EventServiceHandler{
 		"unimplemented": nil,

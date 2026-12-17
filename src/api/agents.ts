@@ -10,6 +10,7 @@ import {
 } from '../gen/agentcompose/v2/agentcompose_pb.js';
 import { timestampToISOString as timestampString } from '../model/timestamps';
 import { projectClient } from './client';
+import { mapConcurrent } from './concurrency';
 import { listWorkspacePresets, type WorkspacePreset } from './config';
 import { apiFetchJson } from './http';
 import { nextPageOffset, projectById } from './project-ref';
@@ -76,12 +77,16 @@ export async function listProjectAgentContext(): Promise<{
   return apiFetchJson('/api/ui/v1/project-agent-context');
 }
 
+const PROJECT_FETCH_CONCURRENCY = 6;
+
 export async function listAgentDefinitions(query = ''): Promise<AgentDefinition[]> {
   const [projects, presets] = await Promise.all([listProjects(), listWorkspacePresets()]);
-  const result: AgentDefinition[] = [];
-  for (const summary of projects) {
+  const loaded = await mapConcurrent(projects, PROJECT_FETCH_CONCURRENCY, async (summary) => {
     const response = await projectClient.getProject({ project: projectById(summary.projectId), includeSpec: true });
-    const project = response.project;
+    return response.project;
+  });
+  const result: AgentDefinition[] = [];
+  for (const project of loaded) {
     if (!project) continue;
     for (const agent of project.agents) {
       const spec = project.spec?.agents.find((value) => value.name === agent.agentName);

@@ -83,13 +83,15 @@ export async function getRun(runId: string): Promise<RunDetail> {
 export async function stopRun(runId: string): Promise<void> {
   await runClient.stopRun({ runId, reason: 'stopped from web UI' });
 }
+
+/** 仅用于老 daemon / 历史旧运行没有结构化日志时的降级读取。 */
 export async function listRunEvents(runId: string): Promise<RunEvent[]> {
   return (await runClient.listRunEvents({ runId, limit: 500 })).events;
 }
 
 /**
- * 只取运行最后的若干条事件。事件按序号升序返回：先取一页拿到总数，
- * 事件不多时一次就够；否则再按总数定位到最后一页。
+ * 仅用于老 daemon / 历史旧运行的检视器降级：只取最后若干条事件。
+ * 事件按序号升序返回：先取一页拿到总数，事件不多时一次就够；否则再定位到最后一页。
  */
 export async function listRunEventsTail(runId: string, count: number): Promise<RunEvent[]> {
   const probe = Math.max(count, 20);

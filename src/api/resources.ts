@@ -11,6 +11,7 @@ import {
   type ResourceTarget,
 } from '../gen/agentcompose/v2/agentcompose_pb.js';
 import { cacheClient, imageClient, projectClient, resourceClient } from './client';
+import { mapConcurrent } from './concurrency';
 import { patchProjectSpecUpdate, projectSpecForUpdate } from './project-spec';
 import { nextPageOffset, projectById } from './project-ref';
 
@@ -107,8 +108,8 @@ export async function listSpecResources(kind: 'mcp' | 'skills'): Promise<SpecRes
 }
 
 export async function listSpecResourcesAndTargets(kind: 'mcp' | 'skills'): Promise<{
-	items: SpecResource[];
-	targets: SpecResourceTarget[];
+  items: SpecResource[];
+  targets: SpecResourceTarget[];
 }> {
   const projects = await listProjectsWithSpecs();
   const result: SpecResource[] = [];
@@ -233,16 +234,19 @@ function resourceTargetKey(projectId: string, agentName: string): string {
   return `${projectId}:${agentName}`;
 }
 
+const PROJECT_FETCH_CONCURRENCY = 6;
+
 async function listProjectsWithSpecs(): Promise<Project[]> {
-  const projects: Project[] = [];
+  const summaries = [];
   let offset = 0;
   for (;;) {
     const page = await projectClient.listProjects({ limit: 200, offset });
-    for (const summary of page.projects) projects.push(await getProjectWithSpec(summary.projectId));
+    summaries.push(...page.projects);
     const next = nextPageOffset(offset, page.projects.length, page.total);
-    if (next === undefined) return projects;
+    if (next === undefined) break;
     offset = next;
   }
+  return mapConcurrent(summaries, PROJECT_FETCH_CONCURRENCY, (summary) => getProjectWithSpec(summary.projectId));
 }
 
 async function getProjectWithSpec(projectId: string): Promise<Project> {

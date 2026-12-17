@@ -5,10 +5,10 @@
   import { Textarea } from '$lib/components/ui/textarea';
   import CopyableText from '$lib/components/copyable-text.svelte';
   import CopyLinkButton from '$lib/components/copy-link-button.svelte';
-  import AgentRecordsPanel from '$lib/components/agent-records-panel.svelte';
   import RunLogViewer from '$lib/components/run-log-viewer.svelte';
   import SandboxConversation from '$lib/components/sandbox-conversation.svelte';
   import SandboxLogRuns from '$lib/components/sandbox-log-runs.svelte';
+  import SandboxStructuredRuns from '$lib/components/sandbox-structured-runs.svelte';
   import StatusBadge from '$lib/components/status-badge.svelte';
   import Timestamp from '$lib/components/timestamp.svelte';
   import XtermView from '$lib/components/xterm-view.svelte';
@@ -17,9 +17,9 @@
   import { openInteractiveTerminal, type InteractiveTerminal } from '../../api/exec';
   import {
     getSandboxContext,
-    listSandboxExecutionEvents,
     listSandboxHistoryCells,
     listSandboxHistoryEvents,
+    refreshSandboxHistoryCells,
     resumeSandboxContext,
     stopSandboxContext,
     watchSandbox,
@@ -31,9 +31,7 @@
   import { listRuns } from '../../api/runs';
   import { listProjectSummaries } from '../../api/projects';
   import {
-    RunEventKind,
     SandboxWatchEventType,
-    type RunEvent,
     type RunSummary,
     type WatchSandboxResponse,
   } from '../../gen/agentcompose/v2/agentcompose_pb.js';
@@ -52,7 +50,7 @@
     contextLogEntries = [],
   }: {
     sandboxId: string;
-    initialTab?: 'conversation' | 'logs' | 'records' | 'terminal';
+    initialTab?: 'conversation' | 'logs' | 'terminal';
     embedded?: boolean;
     contextLogEntries?: EventTimelineItem[];
   } = $props();
@@ -76,13 +74,14 @@
       });
   });
   let conversationRuns = $state<RunSummary[]>([]);
-  let events = $state<RunEvent[]>([]);
   let historyEvents = $state<SandboxHistoryEvent[]>([]);
   let historyCells = $state<SandboxHistoryCell[]>([]);
   let turns = $state<ConversationTurn[]>([]);
   let target = $state<SandboxRunTarget | undefined>();
   let selectedTargetKey = $state('');
-  let tab = $state<'conversation' | 'logs' | 'records' | 'terminal'>('logs');
+  let tab = $state<'conversation' | 'logs' | 'terminal'>('logs');
+  let logView = $state<'structured' | 'raw'>('structured');
+  let logViewPinned = false;
   let loading = $state(true);
   let action = $state('');
   let error = $state('');
@@ -197,23 +196,23 @@
   async function load(targetSandboxId: string): Promise<void> {
     loading = true;
     error = '';
+    logView = 'structured';
+    logViewPinned = false;
     resetTerminal();
     try {
-      const [nextSandbox, nextRuns, nextEvents, nextHistoryEvents, cells] = await Promise.all([
+      const [nextSandbox, nextRuns, nextHistoryEvents, cells] = await Promise.all([
         getSandboxContext(targetSandboxId),
         listRuns({ sandboxId: targetSandboxId, limit: 200 }),
-        listSandboxExecutionEvents(targetSandboxId),
         listSandboxHistoryEvents(targetSandboxId),
         listSandboxHistoryCells(targetSandboxId),
       ]);
       if (loadedSandboxId !== targetSandboxId) return;
       const nextTarget = firstTarget(nextRuns) ?? sandboxTarget(nextSandbox);
       const nextTurns = conversationTurns(cells);
-      const nextConversationRuns = conversationRunsFor(nextRuns, nextEvents, nextTurns);
+      const nextConversationRuns = conversationRunsFor(nextRuns, nextTurns);
       sandbox = nextSandbox;
       runs = nextRuns;
       conversationRuns = nextConversationRuns;
-      events = nextEvents;
       historyEvents = nextHistoryEvents;
       historyCells = cells;
       turns = nextTurns;
@@ -223,22 +222,19 @@
       const logsAvailable =
         nextRuns.length > 0 || nextHistoryEvents.length > 0 || cells.length > 0 || contextLogEntries.length > 0;
       tab =
-        initialTab === 'records'
-          ? 'records'
-          : initialTab === 'terminal'
-            ? 'terminal'
-            : initialTab === 'conversation' && conversationAvailable
-              ? 'conversation'
-              : logsAvailable || !conversationAvailable
-                ? 'logs'
-                : 'conversation';
+        initialTab === 'terminal'
+          ? 'terminal'
+          : initialTab === 'conversation' && conversationAvailable
+            ? 'conversation'
+            : logsAvailable || !conversationAvailable
+              ? 'logs'
+              : 'conversation';
     } catch (cause) {
       if (loadedSandboxId !== targetSandboxId) return;
       error = errorMessage(cause);
       sandbox = null;
       runs = [];
       conversationRuns = [];
-      events = [];
       historyEvents = [];
       historyCells = [];
       turns = [];
@@ -269,14 +265,16 @@
     if (discoveringRuns) return;
     discoveringRuns = true;
     try {
-      const [nextRuns, nextEvents] = await Promise.all([
+      const [nextRuns, cells] = await Promise.all([
         listRuns({ sandboxId: watchedSandboxId, limit: 200 }),
-        listSandboxExecutionEvents(watchedSandboxId),
+        refreshSandboxHistoryCells(watchedSandboxId),
       ]);
       if (watchedSandboxId !== sandboxId) return;
+      const nextTurns = conversationTurns(cells);
       runs = nextRuns;
-      events = nextEvents;
-      conversationRuns = conversationRunsFor(nextRuns, nextEvents, turns);
+      historyCells = cells;
+      turns = nextTurns;
+      conversationRuns = conversationRunsFor(nextRuns, nextTurns);
       if (refreshCompletedState) sandbox = await getSandboxContext(watchedSandboxId);
     } catch (cause) {
       console.warn('refresh runs after sandbox event failed', cause);
@@ -313,17 +311,15 @@
 
   async function finalizeStream(stream: AgentStreamState): Promise<void> {
     try {
-      const [nextRuns, nextEvents, cells, nextSandbox] = await Promise.all([
+      const [nextRuns, cells, nextSandbox] = await Promise.all([
         listRuns({ sandboxId, limit: 200 }),
-        listSandboxExecutionEvents(sandboxId),
-        listSandboxHistoryCells(sandboxId),
+        refreshSandboxHistoryCells(sandboxId),
         getSandboxContext(sandboxId),
       ]);
       const nextTurns = conversationTurns(cells);
-      const nextConversationRuns = conversationRunsFor(nextRuns, nextEvents, nextTurns);
+      const nextConversationRuns = conversationRunsFor(nextRuns, nextTurns);
       runs = nextRuns;
       conversationRuns = nextConversationRuns;
-      events = nextEvents;
       historyCells = cells;
       turns = nextTurns;
       sandbox = nextSandbox;
@@ -424,19 +420,8 @@
     return value ? `${value.projectId}\u0000${value.agentName}` : '';
   }
 
-  function conversationRunsFor(
-    items: RunSummary[],
-    runEvents: RunEvent[],
-    conversationHistory: ConversationTurn[],
-  ): RunSummary[] {
-    const ids = new Set(
-      [
-        ...runEvents
-          .filter((event) => event.kind === RunEventKind.USER_MESSAGE || event.kind === RunEventKind.AGENT_MESSAGE)
-          .map((event) => event.runId),
-        ...conversationHistory.map((turn) => turn.runId),
-      ].filter(Boolean),
-    );
+  function conversationRunsFor(items: RunSummary[], conversationHistory: ConversationTurn[]): RunSummary[] {
+    const ids = new Set(conversationHistory.map((turn) => turn.runId).filter(Boolean));
     return items.filter((run) => ids.has(run.runId));
   }
 
@@ -538,27 +523,68 @@
       </details>{/if}
 
     <Tabs.Root bind:value={tab} class="flex min-h-0 flex-1 flex-col overflow-hidden">
-      <Tabs.List data-tab-scroll class="shrink-0 justify-start">
-        {#if runs.length || contextLogEntries.length || liveEntries.length || historyEvents.length || historyCells.length}<Tabs.Trigger
-            value="logs">{t('运行日志')}</Tabs.Trigger
-          >{/if}
-        <Tabs.Trigger value="records">{t('智能体记录')}</Tabs.Trigger>
-        {#if hasConversation || runnable}<Tabs.Trigger value="conversation">{t('对话')}</Tabs.Trigger>{/if}
-        {#if terminalAvailable}<Tabs.Trigger value="terminal">{t('终端')}</Tabs.Trigger>{/if}
-      </Tabs.List>
+      <div class="flex shrink-0 flex-wrap items-center justify-between gap-2">
+        <Tabs.List data-tab-scroll class="justify-start">
+          {#if runs.length || contextLogEntries.length || liveEntries.length || historyEvents.length || historyCells.length}<Tabs.Trigger
+              value="logs">{t('运行日志')}</Tabs.Trigger
+            >{/if}
+          {#if hasConversation || runnable}<Tabs.Trigger value="conversation">{t('对话')}</Tabs.Trigger>{/if}
+          {#if terminalAvailable}<Tabs.Trigger value="terminal">{t('终端')}</Tabs.Trigger>{/if}
+        </Tabs.List>
+        {#if tab === 'logs' && runs.length}
+          <div
+            role="group"
+            aria-label={t('日志视图')}
+            class="inline-flex h-8 items-center rounded-lg bg-muted p-0.5 text-xs text-muted-foreground"
+          >
+            <button
+              type="button"
+              aria-pressed={logView === 'structured'}
+              class="rounded-md px-2.5 py-1 transition-colors {logView === 'structured'
+                ? 'bg-background font-medium text-foreground shadow-2xs'
+                : 'hover:text-foreground'}"
+              onclick={() => {
+                logViewPinned = true;
+                logView = 'structured';
+              }}>{t('结构化')}</button
+            >
+            <button
+              type="button"
+              aria-pressed={logView === 'raw'}
+              class="rounded-md px-2.5 py-1 transition-colors {logView === 'raw'
+                ? 'bg-background font-medium text-foreground shadow-2xs'
+                : 'hover:text-foreground'}"
+              onclick={() => {
+                logViewPinned = true;
+                logView = 'raw';
+              }}>{t('原始日志')}</button
+            >
+          </div>
+        {/if}
+      </div>
 
       <Tabs.Content value="conversation" class="mt-3 min-h-0 flex-1 overflow-hidden">
-        <SandboxConversation runs={conversationRuns} {events} {turns} {activeStream} />
+        <SandboxConversation runs={conversationRuns} {turns} {activeStream} />
       </Tabs.Content>
       <Tabs.Content value="logs" class="mt-3 min-h-0 flex-1 overflow-hidden">
-        {#if runs.length}<SandboxLogRuns
-            {sandboxId}
-            {runs}
-            {events}
-            {activeStream}
-            legacyCells={historyCells.filter((cell) => !cell.runId && !cell.logFallback)}
-            onError={(message) => (error = message)}
-          />
+        {#if runs.length}
+          {#if logView === 'raw'}
+            <SandboxLogRuns
+              {sandboxId}
+              {runs}
+              {activeStream}
+              legacyCells={historyCells.filter((cell) => !cell.runId)}
+              onError={(message) => (error = message)}
+            />
+          {:else}
+            <SandboxStructuredRuns
+              {sandboxId}
+              {runs}
+              onRawOnly={() => {
+                if (!logViewPinned) logView = 'raw';
+              }}
+            />
+          {/if}
         {:else}<RunLogViewer
             query={contextLogQuery}
             lines={fallbackLogLines}
@@ -566,9 +592,6 @@
             onQuery={(value) => (contextLogQuery = value)}
             onDownload={downloadContextLog}
           />{/if}
-      </Tabs.Content>
-      <Tabs.Content value="records" class="mt-3 min-h-0 flex-1 overflow-hidden">
-        <AgentRecordsPanel {sandboxId} active={tab === 'records'} />
       </Tabs.Content>
 
       <Tabs.Content value="terminal" class="mt-3 min-h-0 flex-1 overflow-hidden">

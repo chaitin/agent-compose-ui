@@ -9,65 +9,123 @@ import { RunStatus, type RunSummary } from '../gen/agentcompose/v2/agentcompose_
 import { RUN_STATE_LABEL, runState, type RunActivity } from './run-list';
 import { timestampToISOString } from './timestamps';
 
+const DETAIL_THRESHOLD = 96;
+const MAX_NESTING_DEPTH = 4;
+
 /**
- * 把运行日志条目折叠成活动行：工具调用与它的结果合成一行，进程输出和用量不单独成行
- * （输出在「运行日志」页签，用量由 RunSummary.log_summary 汇总）。
+ * 增量把结构化运行日志条目折叠成活动行：工具调用与它的结果合成一行（保留起止时间与嵌套层级），
+ * 进程输出和用量不单独成行（输出在「原始日志」视图，用量由 RunSummary.log_summary 汇总）。
+ * 传入 limit（如检视面板）时只保留末尾窗口，避免长运行在内存里无限累积历史条目。
  */
-export function activitiesFromLogEntries(entries: RunLogEntry[]): RunActivity[] {
-  const activities: RunActivity[] = [];
-  const toolRows = new Map<string, RunActivity>();
-  for (const entry of entries) {
+export class RunActivityFolder {
+  private rows: RunActivity[] = [];
+  private toolRows = new Map<string, { row: RunActivity; input?: string; depth: number }>();
+  private toolDepths = new Map<string, number>();
+  private readonly retainLimit: number | undefined;
+
+  constructor(private readonly limit?: number) {
+    // 保留略宽于展示上限的窗口，保证尾部尚未配对的 toolCall 仍能匹配到它的 toolResult。
+    this.retainLimit = limit ? Math.max(limit * 4, 24) : undefined;
+  }
+
+  append(entries: RunLogEntry[]): boolean {
+    let changed = false;
+    for (const entry of entries) {
+      if (this.pushEntry(entry)) changed = true;
+    }
+    if (changed && this.retainLimit && this.rows.length > this.retainLimit) {
+      const removed = this.rows.splice(0, this.rows.length - this.retainLimit);
+      const removedSet = new Set(removed);
+      for (const [key, value] of this.toolRows) {
+        if (removedSet.has(value.row)) {
+          this.toolRows.delete(key);
+          this.toolDepths.delete(key);
+        }
+      }
+    }
+    return changed;
+  }
+
+  snapshot(): RunActivity[] {
+    const view = this.limit ? this.rows.slice(-this.limit) : this.rows;
+    return view.map((row) => ({ ...row }));
+  }
+
+  private pushEntry(entry: RunLogEntry): boolean {
     const base = { id: `log-${entry.seq}`, at: timestampToISOString(entry.createdAt) };
     const item = entry.entry;
     switch (item.case) {
       case 'userInput':
-        activities.push({ ...base, kind: 'input', text: item.value.text, failed: false });
-        break;
+        this.rows.push({ ...base, kind: 'input', ...textWithDetail(item.value.text), failed: false });
+        return true;
       case 'text':
-        activities.push({ ...base, kind: 'reply', text: item.value.text, failed: false });
-        break;
+        this.rows.push({ ...base, kind: 'reply', ...textWithDetail(item.value.text), failed: false });
+        return true;
       case 'reasoning':
-        activities.push({ ...base, kind: 'reasoning', text: item.value.text, failed: false });
-        break;
+        this.rows.push({ ...base, kind: 'reasoning', ...textWithDetail(item.value.text), failed: false });
+        return true;
       case 'toolCall': {
-        const row: RunActivity = { ...base, kind: 'tool', text: toolCallText(item.value), failed: false };
-        toolRows.set(toolKey(entry, item.value.id), row);
-        activities.push(row);
-        break;
+        const key = toolKey(entry, item.value.id);
+        const parentDepth = item.value.parentId ? this.toolDepths.get(toolKey(entry, item.value.parentId)) : undefined;
+        const depth = parentDepth !== undefined ? Math.min(parentDepth + 1, MAX_NESTING_DEPTH) : 0;
+        const input = !item.value.command ? formatToolInput(item.value.inputJson) : undefined;
+        const row: RunActivity = {
+          ...base,
+          depth: depth || undefined,
+          toolKind: item.value.kind || undefined,
+          kind: 'tool',
+          text: toolCallText(item.value),
+          detail: input,
+          pending: true,
+          failed: false,
+        };
+        this.toolRows.set(key, { row, input, depth });
+        this.toolDepths.set(key, depth);
+        this.rows.push(row);
+        return true;
       }
       case 'toolResult': {
-        const call = toolRows.get(toolKey(entry, item.value.id));
-        const row = call ?? { ...base, kind: 'tool' as const, text: item.value.name, failed: false };
-        applyToolResult(row, item.value);
-        if (!call) activities.push(row);
-        break;
+        const key = toolKey(entry, item.value.id);
+        const entryRow = this.toolRows.get(key);
+        const row = entryRow?.row ?? { ...base, kind: 'tool' as const, text: item.value.name, failed: false };
+        applyToolResult(row, item.value, base.at, entryRow?.input);
+        if (!entryRow) this.rows.push(row);
+        else this.toolRows.delete(key);
+        return true;
       }
-      case 'error':
-        activities.push({
+      case 'error': {
+        const raw = item.value.code ? `${item.value.code}: ${item.value.message}` : item.value.message;
+        this.rows.push({
           ...base,
           kind: 'error',
-          text: item.value.code ? `${item.value.code}: ${item.value.message}` : item.value.message,
+          ...textWithDetail(raw),
           failed: item.value.severity !== 'warning',
         });
-        break;
+        return true;
+      }
       case 'turnEnd':
-        if (item.value.stopReason)
-          activities.push({ ...base, kind: 'status', text: item.value.stopReason, failed: false });
-        break;
+        if (!item.value.stopReason) return false;
+        this.rows.push({ ...base, kind: 'status', text: item.value.stopReason, failed: false });
+        return true;
       case 'truncated':
-        activities.push({
+        this.rows.push({
           ...base,
           kind: 'status',
           text: item.value.reasoning ? '推理已达记录上限，之后的推理不再记录' : '这里有一段日志缺失',
           translate: true,
           failed: false,
         });
-        break;
+        return true;
       default:
-        break;
+        return false;
     }
   }
-  return activities;
+}
+
+export function activitiesFromLogEntries(entries: RunLogEntry[]): RunActivity[] {
+  const folder = new RunActivityFolder();
+  folder.append(entries);
+  return folder.snapshot();
 }
 
 /**
@@ -100,11 +158,32 @@ function toolCallText(call: RunLogToolCall): string {
   return paths.length ? `${call.name} ${paths.join(', ')}` : call.name;
 }
 
-function applyToolResult(row: RunActivity, result: RunLogToolResult): void {
+function applyToolResult(row: RunActivity, result: RunLogToolResult, endAt: string, input?: string): void {
+  row.pending = false;
+  if (endAt) row.endAt = endAt;
   row.exitCode = result.exitCode;
   row.failed = result.ok === false || (result.exitCode !== undefined && result.exitCode !== 0) || Boolean(result.error);
-  const detail = [result.error, result.output].filter(Boolean).join('\n\n');
+  const output = [result.error, result.output].filter(Boolean).join('\n\n');
+  const detail = [input, output].filter(Boolean).join('\n\n---\n\n');
   if (detail) row.detail = detail;
+}
+
+function textWithDetail(raw: string): { text: string; detail?: string } {
+  const trimmed = raw.trim();
+  if (!trimmed) return { text: '' };
+  const singleLine = trimmed.replace(/\s+/g, ' ');
+  if (trimmed.includes('\n') || singleLine.length > DETAIL_THRESHOLD) return { text: singleLine, detail: trimmed };
+  return { text: singleLine };
+}
+
+function formatToolInput(raw: string): string | undefined {
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed === '{}') return undefined;
+  try {
+    return JSON.stringify(JSON.parse(trimmed), null, 2);
+  } catch {
+    return trimmed;
+  }
 }
 
 export type RunLogFact = { label: string; value: string; failed?: boolean };
@@ -138,4 +217,127 @@ function compactCount(value: bigint): string {
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
   if (n >= 1_000) return `${(n / 1_000).toFixed(1)}k`;
   return String(n);
+}
+
+export type ActivityGanttRow = {
+  item: RunActivity;
+  /** 起止时间相对运行开始的时间偏移（ms）。 */
+  startMs: number;
+  durationMs: number;
+  hasSpan: boolean;
+  /** 在时间轴轨道上的百分比位置与宽度（0..100）。 */
+  leftPct: number;
+  widthPct: number;
+  offsetLabel: string;
+  durationLabel: string;
+  /** 时间条太靠右时把时长标签摆到条的左侧，避免溢出裁切。 */
+  labelOnLeft: boolean;
+};
+
+export type ActivityGanttTimeline = {
+  totalMs: number;
+  totalLabel: string;
+  ticks: Array<{ pct: number; label: string }>;
+  rows: ActivityGanttRow[];
+};
+
+export function formatSpanDuration(ms: number): string {
+  const safe = Math.max(0, ms);
+  if (safe < 1_000) return `${Math.round(safe)}ms`;
+  if (safe < 10_000) return `${(safe / 1_000).toFixed(2)}s`;
+  if (safe < 60_000) return `${(safe / 1_000).toFixed(1)}s`;
+  const totalSeconds = Math.round(safe / 1_000);
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  if (minutes < 60) return `${minutes}m ${String(seconds).padStart(2, '0')}s`;
+  const hours = Math.floor(minutes / 60);
+  return `${hours}h ${String(minutes % 60).padStart(2, '0')}m`;
+}
+
+export function formatTimelineTick(ms: number): string {
+  if (ms <= 0) return '0s';
+  if (ms < 1_000) return `${Math.round(ms)}ms`;
+  if (ms < 60_000) return `${(ms / 1_000).toFixed(ms < 10_000 ? 1 : 0)}s`;
+  const totalSeconds = Math.round(ms / 1_000);
+  const minutes = Math.floor(totalSeconds / 60);
+  return `${minutes}m${String(totalSeconds % 60).padStart(2, '0')}s`;
+}
+
+function parseMs(value: string | undefined): number | undefined {
+  if (!value) return undefined;
+  const parsed = Date.parse(value);
+  return Number.isFinite(parsed) ? parsed : undefined;
+}
+
+/**
+ * 把一组活动行投影到统一的时间轴（甘特图 / Trace 瀑布图）。
+ * 工具调用使用精确的 [toolCall.createdAt, toolResult.createdAt] 区间；运行中未完成的工具延伸至 nowMs。
+ */
+export function buildActivityGantt(
+  activities: RunActivity[],
+  startedAt: string,
+  options: { completedAt?: string; running?: boolean; nowMs?: number } = {},
+): ActivityGanttTimeline {
+  const startCandidates: number[] = [];
+  const endCandidates: number[] = [];
+  const runStart = parseMs(startedAt);
+  if (runStart !== undefined) startCandidates.push(runStart);
+  const runEnd = parseMs(options.completedAt);
+  if (runEnd !== undefined) endCandidates.push(runEnd);
+  if (options.running && options.nowMs !== undefined) endCandidates.push(options.nowMs);
+
+  for (const item of activities) {
+    const at = parseMs(item.at);
+    if (at !== undefined) {
+      startCandidates.push(at);
+      endCandidates.push(at);
+    }
+    const endAt = parseMs(item.endAt);
+    if (endAt !== undefined) endCandidates.push(endAt);
+  }
+
+  const originMs = startCandidates.length ? Math.min(...startCandidates) : (options.nowMs ?? 0);
+  const maxEndMs = endCandidates.length ? Math.max(...endCandidates) : originMs + 1_000;
+  const totalMs = Math.max(maxEndMs - originMs, 100);
+
+  const ticks = [0, 25, 50, 75, 100].map((pct) => ({
+    pct,
+    label: formatTimelineTick((totalMs * pct) / 100),
+  }));
+
+  const rows: ActivityGanttRow[] = activities.map((item) => {
+    const atMs = parseMs(item.at);
+    const startMs = atMs !== undefined ? Math.min(totalMs, Math.max(0, atMs - originMs)) : 0;
+    const endAtMs = parseMs(item.endAt);
+    const hasSpan = Boolean(endAtMs !== undefined || (item.pending && options.running));
+    const finishMs =
+      endAtMs !== undefined
+        ? Math.min(totalMs, Math.max(startMs, endAtMs - originMs))
+        : item.pending && options.running
+          ? totalMs
+          : startMs;
+    const durationMs = Math.max(0, finishMs - startMs);
+    const leftPct = (startMs / totalMs) * 100;
+    const rawWidthPct = hasSpan ? (durationMs / totalMs) * 100 : 0;
+    const widthPct = hasSpan ? Math.min(100 - leftPct, Math.max(rawWidthPct, 0.7)) : 0;
+    const rightEdgePct = leftPct + widthPct;
+    return {
+      item,
+      startMs,
+      durationMs,
+      hasSpan,
+      leftPct,
+      widthPct,
+      offsetLabel: startMs <= 0 ? '0s' : `+${formatTimelineTick(startMs)}`,
+      durationLabel: hasSpan ? formatSpanDuration(durationMs) : '',
+      labelOnLeft: rightEdgePct > 76,
+    };
+  });
+
+  return {
+    totalMs,
+    totalLabel: formatSpanDuration(totalMs),
+    ticks,
+    rows,
+  };
 }

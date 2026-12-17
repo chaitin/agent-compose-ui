@@ -1,5 +1,5 @@
 // 运行列表的领域逻辑：筛选条件与 URL 互转、时间窗口、按天分组、行展示字段。
-// 只使用 RunSummary / RunEvent 的结构化字段，不解析日志或错误文本。
+// 只使用 RunSummary 的结构化字段，不解析日志或错误文本。
 import {
   RunEventKind,
   RunSource,
@@ -169,12 +169,20 @@ export function groupRunsByDay(runs: RunSummary[], now: number): RunDayGroup[] {
 export type RunActivity = {
   id: string;
   at: string;
+  /** 跨度类活动（如 toolCall → toolResult）的结束时间。 */
+  endAt?: string;
+  /** 子智能体嵌套层级（来自 RunLogToolCall.parent_id），0 为顶层。 */
+  depth?: number;
+  /** 后端归一化的工具类别（execute、read、edit、search 等）。 */
+  toolKind?: string;
   kind: 'input' | 'reply' | 'reasoning' | 'tool' | 'error' | 'status';
   text: string;
   /** text 是界面自带的中文文案，展示时需要翻译；来自后端的文本不翻译。 */
   translate?: boolean;
-  /** 展开后显示的内容，如工具的输出。 */
+  /** 展开后显示的内容，如工具的入参/输出或被截断的长文本。 */
   detail?: string;
+  /** 工具调用已发出但尚未收到结果。 */
+  pending?: boolean;
   failed: boolean;
   /** 后端报告了退出码时才有。 */
   exitCode?: number;
@@ -196,7 +204,7 @@ export const RUN_ACTIVITY_LABEL: Record<RunActivity['kind'], string> = {
   status: '状态',
 };
 
-/** 没有结构化日志的旧运行：RunEvent → 活动行。失败只看 exit_code，不看文本。 */
+/** 没有结构化日志的旧运行或老 daemon 降级：RunEvent → 活动行。失败只看 exit_code，不看文本。 */
 export function runActivities(events: RunEvent[]): RunActivity[] {
   return events.map((event) => ({
     id: event.id,
