@@ -8568,6 +8568,19 @@ export class RunLogSummary extends Message<RunLogSummary> {
    */
   truncated = false;
 
+  /**
+   * Sequence of the log's last entry, fixed once the log was closed when the
+   * run finished: no entry with a greater seq follows. Entries are numbered
+   * densely from 1, so a client that holds every entry up to last_seq holds
+   * the whole log; content dropped by the size limit or a guest journal gap is
+   * one entry saying so, not a missing seq. Whether all of the run's output
+   * reached the log is RunSummary.log_incomplete. Zero when the log has no
+   * entries or the summary predates this field.
+   *
+   * @generated from field: uint64 last_seq = 11;
+   */
+  lastSeq = protoInt64.zero;
+
   constructor(data?: PartialMessage<RunLogSummary>) {
     super();
     proto3.util.initPartial(data, this);
@@ -8586,6 +8599,7 @@ export class RunLogSummary extends Message<RunLogSummary> {
     { no: 8, name: "cost_usd", kind: "scalar", T: 1 /* ScalarType.DOUBLE */ },
     { no: 9, name: "last_error", kind: "scalar", T: 9 /* ScalarType.STRING */ },
     { no: 10, name: "truncated", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+    { no: 11, name: "last_seq", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): RunLogSummary {
@@ -9294,6 +9308,10 @@ export class RemoveSandboxRequest extends Message<RemoveSandboxRequest> {
   sandboxId = "";
 
   /**
+   * Stop and remove a running sandbox. When a project run is still active on
+   * the sandbox, force interrupts the run: the sandbox is still removed and
+   * the response names the interrupted runs.
+   *
    * @generated from field: bool force = 2;
    */
   force = false;
@@ -9346,6 +9364,15 @@ export class RemoveSandboxResponse extends Message<RemoveSandboxResponse> {
    */
   removed = false;
 
+  /**
+   * Project runs that were still active when a forced removal deleted their
+   * sandbox. They were interrupted, not completed; their own failure or cancel
+   * path finalizes them.
+   *
+   * @generated from field: repeated string interrupted_run_ids = 4;
+   */
+  interruptedRunIds: string[] = [];
+
   constructor(data?: PartialMessage<RemoveSandboxResponse>) {
     super();
     proto3.util.initPartial(data, this);
@@ -9357,6 +9384,7 @@ export class RemoveSandboxResponse extends Message<RemoveSandboxResponse> {
     { no: 1, name: "sandbox_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
     { no: 2, name: "stopped", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
     { no: 3, name: "removed", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+    { no: 4, name: "interrupted_run_ids", kind: "scalar", T: 9 /* ScalarType.STRING */, repeated: true },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): RemoveSandboxResponse {
@@ -17028,6 +17056,33 @@ export class StreamSchedulerRunsRequest extends Message<StreamSchedulerRunsReque
    */
   limit = 0;
 
+  /**
+   * Opaque change_cursor from an earlier response. When set, the scan returns
+   * only retained runs created, updated, or newly linked to a sandbox after
+   * that cursor, oldest change first, each run at most once per scan with its
+   * current state. Deletions (for example PruneSchedulerRuns or
+   * RemoveRunHistory) are not reported by incremental scans; consumers that
+   * require deletion convergence must periodically run a full scan. Each
+   * incremental scan is bounded by the change sequence at its start. Runs
+   * updated beyond that bound before being read are deferred to the next scan;
+   * this is not a historical snapshot or an event log. Because sandbox_ids is
+   * hydrated after selecting matching runs, a sandbox linked after the starting
+   * bound may appear in the current scan and again in the next scan
+   * (at-least-once). status must be unset, and agent_name and trigger_id must
+   * match the request that produced the cursor; a malformed or mismatched
+   * cursor fails with INVALID_ARGUMENT. A cursor for another project, a changed
+   * active scheduler/trigger definition set (for example after apply adds or
+   * removes a scheduler or changes trigger definitions), or a position beyond
+   * the daemon's change history (for example after a data restore) fails with
+   * FAILED_PRECONDITION; the caller must rescan without changed_after. Older
+   * daemons ignore changed_after, perform a full scan, and leave change_cursor
+   * empty; callers should treat an empty change_cursor on completion as a
+   * fallback to full-scan behavior. Empty keeps the full scan.
+   *
+   * @generated from field: string changed_after = 7;
+   */
+  changedAfter = "";
+
   constructor(data?: PartialMessage<StreamSchedulerRunsRequest>) {
     super();
     proto3.util.initPartial(data, this);
@@ -17042,6 +17097,7 @@ export class StreamSchedulerRunsRequest extends Message<StreamSchedulerRunsReque
     { no: 4, name: "status", kind: "enum", T: proto3.getEnumType(SchedulerRunStatus) },
     { no: 5, name: "batch_size", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
     { no: 6, name: "limit", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
+    { no: 7, name: "changed_after", kind: "scalar", T: 9 /* ScalarType.STRING */ },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): StreamSchedulerRunsRequest {
@@ -17090,6 +17146,21 @@ export class StreamSchedulerRunsResponse extends Message<StreamSchedulerRunsResp
    */
   truncated = false;
 
+  /**
+   * Resumable position for changed_after. A full scan returns it only on a
+   * complete message that is not truncated and only when status is unset;
+   * it marks the change history at the start of the scan, so changes made
+   * during the scan are returned again by the next incremental read. An
+   * incremental scan returns it on every message (leaving checkpoint empty): a
+   * data batch or truncated completion marks the last returned change, while an
+   * untruncated completion marks the scan's starting bound, even when no runs
+   * matched. Resuming never skips a retained run's latest state; intermediate
+   * states and deletions are not preserved.
+   *
+   * @generated from field: string change_cursor = 6;
+   */
+  changeCursor = "";
+
   constructor(data?: PartialMessage<StreamSchedulerRunsResponse>) {
     super();
     proto3.util.initPartial(data, this);
@@ -17103,6 +17174,7 @@ export class StreamSchedulerRunsResponse extends Message<StreamSchedulerRunsResp
     { no: 3, name: "complete", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
     { no: 4, name: "emitted_count", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
     { no: 5, name: "truncated", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+    { no: 6, name: "change_cursor", kind: "scalar", T: 9 /* ScalarType.STRING */ },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): StreamSchedulerRunsResponse {

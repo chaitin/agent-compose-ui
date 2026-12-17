@@ -3,6 +3,8 @@ module agent-compose-ui
 go 1.26.2
 
 require (
+	connectrpc.com/connect v1.21.1
+	github.com/chaitin/agent-compose/proto v0.1.29
 	github.com/labstack/echo/v4 v4.15.1
 	github.com/samber/do/v2 v2.0.0
 	golang.org/x/net v0.48.0
@@ -12,8 +14,6 @@ require (
 )
 
 require (
-	connectrpc.com/connect v1.21.1 // indirect
-	github.com/chaitin/agent-compose/proto v0.1.26 // indirect
 	github.com/dustin/go-humanize v1.0.1 // indirect
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/labstack/gommon v0.4.2 // indirect
