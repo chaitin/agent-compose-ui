@@ -818,6 +818,10 @@ func patchAgentSpec(current, patch map[string]any) map[string]any {
 	result := cloneObject(current)
 	for key := range editableAgentFields {
 		if value, ok := patch[key]; ok {
+			if key == "workspace" && len(objectValue(value)) == 0 {
+				delete(result, key)
+				continue
+			}
 			result[key] = cloneValue(value)
 		} else {
 			delete(result, key)

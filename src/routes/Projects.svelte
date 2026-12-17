@@ -39,6 +39,14 @@
   import { t } from '$lib/i18n.svelte';
   import { presentProjectChanges, validationPathLabel } from '../model/presentation';
   import { validateAgentEnvironment } from '../model/agent-environment';
+  import {
+    EXISTING_WORKSPACE_SELECTION,
+    agentWorkspaceLabel,
+    agentWorkspaceSelection,
+    hasAgentWorkspace,
+    matchesAssignableWorkspace,
+    resolveAgentWorkspaceSpec,
+  } from '../model/agent-workspace';
 
   type Draft = {
     projectName: string;
@@ -123,6 +131,12 @@
     ),
   );
   const assignableWorkspaces = $derived(workspaces.filter((workspace) => workspace.type === 'git'));
+  const preservedWorkspaceLabel = $derived(
+    draft.workspaceName === EXISTING_WORKSPACE_SELECTION ||
+      (hasAgentWorkspace(draft.workspace) && !matchesAssignableWorkspace(draft.workspace, assignableWorkspaces))
+      ? agentWorkspaceLabel(draft.workspace, workspaces, t('已配置'))
+      : '',
+  );
 
   onMount(() => void load());
 
@@ -272,7 +286,7 @@
       systemPrompt: agent.systemPrompt,
       image: agent.image,
       driver: stringValue(agent.driver.name) || 'docker',
-      workspaceName: stringValue(agent.workspace.name),
+      workspaceName: agentWorkspaceSelection(agent.workspace, assignableWorkspaces),
       workspace: { ...agent.workspace },
       stoppedRuntimePolicy: agent.stoppedRuntimePolicy || 'remove',
       env: agent.env.map((item) => ({ ...item })),
@@ -400,6 +414,7 @@
   }
 
   function editableSpec(input: Draft): AgentEditableSpec {
+    const workspace = resolveAgentWorkspaceSpec(input.workspaceName, input.workspace, workspaces);
     return {
       provider: input.provider.trim(),
       model: input.model.trim(),
@@ -407,27 +422,12 @@
       image: input.image.trim(),
       driver: input.driver.trim() ? { name: input.driver.trim() } : {},
       env: input.env.map((item) => ({ ...item, name: item.name.trim() })).filter((item) => item.name),
-      workspace: workspaceSpec(input),
+      ...(workspace ? { workspace } : {}),
       sandbox: { stoppedRuntimePolicy: input.stoppedRuntimePolicy },
       capsetIds: input.capsetIds.map((item) => item.trim()).filter(Boolean),
       enabled: input.enabled,
       displayName: input.displayName.trim(),
       description: input.description.trim(),
-    };
-  }
-
-  function workspaceSpec(input: Draft): Record<string, unknown> {
-    if (!input.workspaceName) return {};
-    if (stringValue(input.workspace.name) === input.workspaceName) return { ...input.workspace };
-    const preset = workspaces.find((item) => item.id === input.workspaceName);
-    if (!preset) return {};
-    const config = jsonObject(preset.configJson);
-    if (preset.type !== 'git') return {};
-    return {
-      name: preset.id,
-      provider: 'git',
-      url: stringValue(config.url) || stringValue(config.repo_url) || stringValue(config.repoUrl),
-      ref: stringValue(config.commit) || stringValue(config.branch),
     };
   }
 
@@ -462,15 +462,6 @@
 
   function stringValue(value: unknown): string {
     return typeof value === 'string' ? value.trim() : '';
-  }
-
-  function jsonObject(value: string): Record<string, unknown> {
-    try {
-      const parsed = JSON.parse(value || '{}');
-      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
-    } catch {
-      return {};
-    }
   }
 
   function editorSignature(): string {
@@ -707,8 +698,10 @@
               ><span class="text-sm">{t('工作目录')}</span><select
                 class="h-8 w-full rounded-lg border border-input bg-background px-2 text-sm"
                 bind:value={draft.workspaceName}
-                ><option value="">{t('无')}</option>{#each assignableWorkspaces as workspace (workspace.id)}<option
-                    value={workspace.id}>{workspace.name}</option
+                ><option value="">{t('无')}</option>{#if preservedWorkspaceLabel}<option
+                    value={EXISTING_WORKSPACE_SELECTION}>{preservedWorkspaceLabel}</option
+                  >{/if}{#each assignableWorkspaces as workspace (workspace.id)}<option value={workspace.id}
+                    >{workspace.name}</option
                   >{/each}</select
               ></label
             >
@@ -897,7 +890,9 @@
                     <dt class="text-muted-foreground">{t('运行时')}</dt>
                     <dd>{stringValue(selectedAgent.driver.name)} · {selectedAgent.image || t('默认镜像')}</dd>
                     <dt class="text-muted-foreground">{t('工作目录')}</dt>
-                    <dd>{stringValue(selectedAgent.workspace.name) || t('无')}</dd>
+                    <dd class="break-all">
+                      {agentWorkspaceLabel(selectedAgent.workspace, workspaces, t('已配置')) || t('无')}
+                    </dd>
                     <dt class="text-muted-foreground">{t('停止后')}</dt>
                     <dd>
                       {t(selectedAgent.stoppedRuntimePolicy === 'retain' ? '保留运行环境' : '释放运行环境')}
