@@ -11,9 +11,8 @@ import {
   type ResourceTarget,
 } from '../gen/agentcompose/v2/agentcompose_pb.js';
 import { cacheClient, imageClient, projectClient, resourceClient } from './client';
-import { mapConcurrent } from './concurrency';
 import { patchProjectSpecUpdate, projectSpecForUpdate } from './project-spec';
-import { nextPageOffset, projectById } from './project-ref';
+import { listProjectsWithSpecs, projectById } from './project-ref';
 
 export type ImagePage = {
   images: Image[];
@@ -232,21 +231,6 @@ function requireResourceName(name: string): void {
 
 function resourceTargetKey(projectId: string, agentName: string): string {
   return `${projectId}:${agentName}`;
-}
-
-const PROJECT_FETCH_CONCURRENCY = 6;
-
-async function listProjectsWithSpecs(): Promise<Project[]> {
-  const summaries = [];
-  let offset = 0;
-  for (;;) {
-    const page = await projectClient.listProjects({ limit: 200, offset });
-    summaries.push(...page.projects);
-    const next = nextPageOffset(offset, page.projects.length, page.total);
-    if (next === undefined) break;
-    offset = next;
-  }
-  return mapConcurrent(summaries, PROJECT_FETCH_CONCURRENCY, (summary) => getProjectWithSpec(summary.projectId));
 }
 
 async function getProjectWithSpec(projectId: string): Promise<Project> {

@@ -21,6 +21,7 @@ export class RunActivityFolder {
   private rows: RunActivity[] = [];
   private toolRows = new Map<string, { row: RunActivity; input?: string; depth: number }>();
   private toolDepths = new Map<string, number>();
+  private rowToolKeys = new Map<RunActivity, string>();
   private readonly retainLimit: number | undefined;
 
   constructor(private readonly limit?: number) {
@@ -35,12 +36,12 @@ export class RunActivityFolder {
     }
     if (changed && this.retainLimit && this.rows.length > this.retainLimit) {
       const removed = this.rows.splice(0, this.rows.length - this.retainLimit);
-      const removedSet = new Set(removed);
-      for (const [key, value] of this.toolRows) {
-        if (removedSet.has(value.row)) {
-          this.toolRows.delete(key);
-          this.toolDepths.delete(key);
-        }
+      for (const row of removed) {
+        const key = this.rowToolKeys.get(row);
+        if (!key) continue;
+        this.rowToolKeys.delete(row);
+        this.toolRows.delete(key);
+        this.toolDepths.delete(key);
       }
     }
     return changed;
@@ -81,6 +82,7 @@ export class RunActivityFolder {
         };
         this.toolRows.set(key, { row, input, depth });
         this.toolDepths.set(key, depth);
+        this.rowToolKeys.set(row, key);
         this.rows.push(row);
         return true;
       }
@@ -120,12 +122,6 @@ export class RunActivityFolder {
         return false;
     }
   }
-}
-
-export function activitiesFromLogEntries(entries: RunLogEntry[]): RunActivity[] {
-  const folder = new RunActivityFolder();
-  folder.append(entries);
-  return folder.snapshot();
 }
 
 /**
@@ -278,26 +274,28 @@ export function buildActivityGantt(
   startedAt: string,
   options: { completedAt?: string; running?: boolean; nowMs?: number } = {},
 ): ActivityGanttTimeline {
-  const startCandidates: number[] = [];
-  const endCandidates: number[] = [];
-  const runStart = parseMs(startedAt);
-  if (runStart !== undefined) startCandidates.push(runStart);
-  const runEnd = parseMs(options.completedAt);
-  if (runEnd !== undefined) endCandidates.push(runEnd);
-  if (options.running && options.nowMs !== undefined) endCandidates.push(options.nowMs);
+  let minStart: number | undefined;
+  let maxEnd: number | undefined;
+  const noteStart = (ms: number | undefined): void => {
+    if (ms !== undefined && (minStart === undefined || ms < minStart)) minStart = ms;
+  };
+  const noteEnd = (ms: number | undefined): void => {
+    if (ms !== undefined && (maxEnd === undefined || ms > maxEnd)) maxEnd = ms;
+  };
+
+  noteStart(parseMs(startedAt));
+  noteEnd(parseMs(options.completedAt));
+  if (options.running) noteEnd(options.nowMs);
 
   for (const item of activities) {
     const at = parseMs(item.at);
-    if (at !== undefined) {
-      startCandidates.push(at);
-      endCandidates.push(at);
-    }
-    const endAt = parseMs(item.endAt);
-    if (endAt !== undefined) endCandidates.push(endAt);
+    noteStart(at);
+    noteEnd(at);
+    noteEnd(parseMs(item.endAt));
   }
 
-  const originMs = startCandidates.length ? Math.min(...startCandidates) : (options.nowMs ?? 0);
-  const maxEndMs = endCandidates.length ? Math.max(...endCandidates) : originMs + 1_000;
+  const originMs = minStart ?? options.nowMs ?? 0;
+  const maxEndMs = maxEnd ?? originMs + 1_000;
   const totalMs = Math.max(maxEndMs - originMs, 100);
 
   const ticks = [0, 25, 50, 75, 100].map((pct) => ({
@@ -340,4 +338,40 @@ export function buildActivityGantt(
     ticks,
     rows,
   };
+}
+
+export function activityTextClass(item: RunActivity): string {
+  if (item.failed) return 'text-destructive';
+  if (item.kind === 'status' || item.kind === 'reasoning') return 'text-muted-foreground';
+  return 'text-foreground';
+}
+
+export function activityDotClass(item: RunActivity, semantic = true): string {
+  if (item.failed) return 'bg-destructive';
+  if (item.pending) return 'bg-primary animate-pulse';
+  if (semantic) {
+    if (item.kind === 'tool') return 'bg-sky-500 dark:bg-sky-400';
+    if (item.kind === 'reasoning') return 'bg-violet-500/80 dark:bg-violet-400/80';
+    if (item.kind === 'reply') return 'bg-emerald-500/80 dark:bg-emerald-400/80';
+  }
+  return 'bg-faint/70';
+}
+
+export function activityBarClass(item: RunActivity): string {
+  if (item.failed) return 'bg-destructive/80';
+  if (item.pending) return 'bg-primary/80 animate-pulse';
+  if (item.kind === 'tool') return 'bg-sky-500/75 dark:bg-sky-400/75';
+  if (item.kind === 'reasoning') return 'bg-violet-500/75 dark:bg-violet-400/75';
+  if (item.kind === 'reply') return 'bg-emerald-500/75 dark:bg-emerald-400/75';
+  return 'bg-muted-foreground/50';
+}
+
+export function activityContentClass(kind: RunActivity['kind']): string {
+  if (kind === 'tool') return 'font-mono text-[11.5px]';
+  if (kind === 'reasoning') return 'italic';
+  return '';
+}
+
+export function activityDisplayText(item: RunActivity, translate: (text: string) => string): string {
+  return (item.translate ? translate(item.text) : item.text) || '—';
 }

@@ -7,21 +7,31 @@
   import { navigate } from '$lib/router.svelte';
   import { t } from '$lib/i18n.svelte';
   import { activitiesWithOutcome, RunActivityFeed } from '$lib/run-activity-feed.svelte';
+  import { mapConcurrent } from '../../api/concurrency';
   import { sourceName } from '../../api/runs';
   import { RunStatus, type RunSummary } from '../../gen/agentcompose/v2/agentcompose_pb.js';
   import { compactIdentifier } from '../../model/identifiers';
-  import { runDuration, runStartedAt, runState } from '../../model/run-list';
+  import {
+    isActiveRunStatus,
+    runDuration,
+    runStartedAt,
+    runState,
+    selectVisibleSandboxRuns,
+  } from '../../model/run-list';
   import { timestampToISOString } from '../../model/timestamps';
 
   const INITIAL_RUN_WINDOW = 10;
+  const COMPLETED_FETCH_CONCURRENCY = 4;
 
   let {
     sandboxId,
     runs,
+    active = true,
     onRawOnly,
   }: {
     sandboxId: string;
     runs: RunSummary[];
+    active?: boolean;
     onRawOnly?: () => void;
   } = $props();
 
@@ -35,19 +45,10 @@
   const feedStatus = new Map<string, RunStatus>();
   /* eslint-enable svelte/prefer-svelte-reactivity */
 
-  const chronologicalRuns = $derived([...runs].reverse());
-  const visibleRuns = $derived.by(() => {
-    if (chronologicalRuns.length <= visibleRunCount) return chronologicalRuns;
-    const tail = chronologicalRuns.slice(-visibleRunCount);
-    const tailIds = new Set(tail.map((run) => run.runId));
-    const earlierActive = chronologicalRuns.filter((run) => !tailIds.has(run.runId) && isActive(run));
-    return earlierActive.length ? [...earlierActive, ...tail] : tail;
-  });
-  const hiddenRunCount = $derived(Math.max(0, chronologicalRuns.length - visibleRuns.length));
-
-  function isActive(run: RunSummary): boolean {
-    return run.status === RunStatus.RUNNING || run.status === RunStatus.PENDING;
-  }
+  const sandboxRuns = $derived(runs.filter((run) => !run.sandboxId || run.sandboxId === sandboxId));
+  const runWindow = $derived(selectVisibleSandboxRuns(sandboxRuns, visibleRunCount));
+  const visibleRuns = $derived(runWindow.visible);
+  const hiddenRunCount = $derived(runWindow.hiddenCount);
 
   function feedFor(runId: string): RunActivityFeed | undefined {
     void feedsVersion;
@@ -64,13 +65,17 @@
   });
 
   $effect(() => {
+    if (!active) {
+      untrack(pauseAll);
+      return;
+    }
     const waiting = visibleRuns.filter((run) => feedStatus.get(run.runId) !== run.status);
     if (!waiting.length) return;
     untrack(() => void syncFeeds(waiting));
   });
 
   $effect(() => {
-    if (notifiedRawOnly || !visibleRuns.length) return;
+    if (!active || notifiedRawOnly || !visibleRuns.length) return;
     const loadedFeeds = visibleRuns.map((run) => feedFor(run.runId));
     if (loadedFeeds.every((feed) => feed?.loaded && feed.rawOnly)) {
       notifiedRawOnly = true;
@@ -86,6 +91,13 @@
     notifiedRawOnly = false;
   }
 
+  function pauseAll(): void {
+    loadVersion += 1;
+    for (const feed of feeds.values()) feed.pause();
+    // 清除状态缓存，使切回结构化视图时从 lastSeq 续读活跃运行（已完成运行命中 finalSeq 会跳过请求）。
+    feedStatus.clear();
+  }
+
   function stopAll(): void {
     for (const feed of feeds.values()) feed.stop();
     feeds.clear();
@@ -99,15 +111,17 @@
       feedStatus.set(run.runId, run.status);
     }
     feedsVersion += 1;
-    for (const run of waiting.filter(isActive)) {
+    for (const run of waiting.filter((item) => isActiveRunStatus(item.status))) {
       const feed = feeds.get(run.runId);
       if (feed) void feed.start(true, { finalSeq: run.logSummary?.lastSeq, hasLogSummary: Boolean(run.logSummary) });
     }
-    for (const run of waiting.filter((item) => !isActive(item))) {
+    // 已完成运行按最新优先受限并发拉取，避免最关心的最近运行最后才呈现。
+    const completed = waiting.filter((item) => !isActiveRunStatus(item.status)).reverse();
+    await mapConcurrent(completed, COMPLETED_FETCH_CONCURRENCY, async (run) => {
       if (version !== loadVersion) return;
       const feed = feeds.get(run.runId);
       if (feed) await feed.start(false, { finalSeq: run.logSummary?.lastSeq, hasLogSummary: Boolean(run.logSummary) });
-    }
+    });
   }
 </script>
 
@@ -126,6 +140,7 @@
   {#each visibleRuns as run (run.runId)}
     {@const feed = feedFor(run.runId)}
     {@const state = runState(run.status)}
+    {@const running = isActiveRunStatus(run.status)}
     <section class="space-y-2">
       <header class="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
         <StatusBadge status={state} dotOnly />
@@ -153,8 +168,10 @@
         <RunActivityGantt
           activities={activitiesWithOutcome(feed, run)}
           startedAt={runStartedAt(run)}
-          completedAt={timestampToISOString(run.completedAt || run.updatedAt)}
-          running={isActive(run)}
+          completedAt={running
+            ? timestampToISOString(run.completedAt)
+            : timestampToISOString(run.completedAt || run.updatedAt)}
+          {running}
         />
       {/if}
     </section>

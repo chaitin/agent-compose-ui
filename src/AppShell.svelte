@@ -82,8 +82,8 @@
     if (path.startsWith('/settings')) return { id: 'settings', props: {}, keyByPath: false };
     if (path.startsWith('/images')) return { id: 'images', props: {}, keyByPath: false };
     if (path.startsWith('/capabilities')) return { id: 'capabilities', props: {}, keyByPath: false };
-    if (path.startsWith('/mcp')) return { id: 'spec-resources', props: { kind: 'mcp' }, keyByPath: false };
-    if (path.startsWith('/skills')) return { id: 'spec-resources', props: { kind: 'skills' }, keyByPath: false };
+    if (path.startsWith('/mcp')) return { id: 'spec-resources', props: { kind: 'mcp' }, keyByPath: true };
+    if (path.startsWith('/skills')) return { id: 'spec-resources', props: { kind: 'skills' }, keyByPath: true };
     return { id: 'sandboxes', props: {}, keyByPath: false };
   }
 

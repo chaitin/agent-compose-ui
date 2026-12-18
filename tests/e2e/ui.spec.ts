@@ -1583,10 +1583,11 @@ test('shows retained run diagnostics and an interactive sandbox terminal', async
   await page.getByRole('tab', { name: '运行日志' }).click();
   const runLogs = page.locator('[data-run-logs]');
   await expect(runLogs).toBeVisible();
-  const rawLogsButton = runLogs.getByRole('button', { name: '原始日志', exact: true });
-  if (await rawLogsButton.isVisible()) {
-    await rawLogsButton.click();
-  }
+  const rawLogsButton = page
+    .getByRole('group', { name: '日志视图' })
+    .getByRole('button', { name: '原始日志', exact: true });
+  await expect(rawLogsButton).toBeVisible();
+  await rawLogsButton.click();
   await expect(runLogs).toContainText(/kimi-k2\.6|503|无可用渠道/);
   await page.getByRole('tab', { name: 'Sandbox' }).click();
   await expect(page.getByRole('tabpanel', { name: 'Sandbox' }).getByText('运行方式', { exact: true })).toBeVisible();
@@ -2266,10 +2267,11 @@ test('groups semantic runs into one execution-environment conversation', async (
   await expect(page.getByRole('tab', { name: '智能体记录', exact: true })).toHaveCount(0);
   await page.getByRole('tab', { name: '运行日志', exact: true }).click();
   const logPanel = page.getByRole('tabpanel', { name: '运行日志' });
-  const rawLogsButton = logPanel.getByRole('button', { name: '原始日志', exact: true });
-  if (await rawLogsButton.isVisible()) {
-    await rawLogsButton.click();
-  }
+  const rawLogsButton = page
+    .getByRole('group', { name: '日志视图' })
+    .getByRole('button', { name: '原始日志', exact: true });
+  await expect(rawLogsButton).toBeVisible();
+  await rawLogsButton.click();
   const logStream = logPanel.locator('[data-sandbox-log-stream]');
   await expect(logStream).toBeVisible();
   await expect

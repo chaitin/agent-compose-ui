@@ -120,6 +120,29 @@ export function runState(status: RunStatus): RunState {
   return 'pending';
 }
 
+export function isActiveRunStatus(status: RunStatus | undefined): boolean {
+  return status === RunStatus.PENDING || status === RunStatus.RUNNING;
+}
+
+/**
+ * 将 sandbox 的运行列表转为时间正序并截取最近 limit 条；
+ * 若更早的运行仍处于活跃态（RUNNING / PENDING），一并保留在前面以免漏掉正在执行的任务。
+ */
+export function selectVisibleSandboxRuns(
+  runs: readonly RunSummary[],
+  limit: number,
+): { chronological: RunSummary[]; visible: RunSummary[]; hiddenCount: number } {
+  const chronological = [...runs].reverse();
+  if (chronological.length <= limit) {
+    return { chronological, visible: chronological, hiddenCount: 0 };
+  }
+  const tail = chronological.slice(-limit);
+  const tailIds = new Set(tail.map((run) => run.runId));
+  const earlierActive = chronological.filter((run) => !tailIds.has(run.runId) && isActiveRunStatus(run.status));
+  const visible = earlierActive.length ? [...earlierActive, ...tail] : tail;
+  return { chronological, visible, hiddenCount: Math.max(0, chronological.length - visible.length) };
+}
+
 export const RUN_STATE_LABEL: Record<RunState, string> = {
   running: '运行中',
   success: '成功',

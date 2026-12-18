@@ -7,7 +7,7 @@
   import StatusBadge from '$lib/components/status-badge.svelte';
   import Timestamp from '$lib/components/timestamp.svelte';
   import { Button } from '$lib/components/ui/button';
-  import { debounce, liveEvents, type LiveNotice } from '$lib/live-events.svelte';
+  import { subscribeLiveRefresh, type LiveNotice } from '$lib/live-events.svelte';
   import { navigate, router } from '$lib/router.svelte';
   import { t } from '$lib/i18n.svelte';
   import { getAutomationTask, listAutomationRuns, type AutomationRun, type AutomationTaskDetail } from '../api/loaders';
@@ -29,30 +29,22 @@
   let refreshing = $state(false);
   let error = $state('');
   let loadVersion = 0;
-  let staleWhileHidden = false;
   let disposed = false;
 
   onMount(() => {
     const onPop = () => syncFromLocation();
     window.addEventListener('popstate', onPop);
     void load();
-    const refreshSoon = debounce(() => void refreshLive(), 500);
-    const unsubscribe = liveEvents.subscribe({
-      onNotice: (notice) => {
-        if (matchesTask(notice)) refreshSoon();
-      },
-      onResync: refreshSoon,
+    const stopLive = subscribeLiveRefresh({
+      match: matchesTask,
+      refresh: refreshLive,
+      isBusy: () => loading || refreshing,
+      debounceMs: 500,
     });
-    const onVisible = () => {
-      if (!document.hidden && staleWhileHidden) refreshSoon();
-    };
-    document.addEventListener('visibilitychange', onVisible);
     return () => {
       disposed = true;
       window.removeEventListener('popstate', onPop);
-      document.removeEventListener('visibilitychange', onVisible);
-      unsubscribe();
-      refreshSoon.cancel();
+      stopLive();
     };
   });
 
@@ -65,12 +57,6 @@
 
   async function refreshLive(): Promise<void> {
     if (disposed) return;
-    if (document.hidden) {
-      staleWhileHidden = true;
-      return;
-    }
-    if (loading || refreshing) return;
-    staleWhileHidden = false;
     const version = loadVersion;
     try {
       const page = await listAutomationRuns(loaderId, { offset, limit: PAGE_SIZE, status, triggerId });

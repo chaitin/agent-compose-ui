@@ -6,6 +6,7 @@
   import CopyableText from '$lib/components/copyable-text.svelte';
   import CopyLinkButton from '$lib/components/copy-link-button.svelte';
   import RunLogViewer from '$lib/components/run-log-viewer.svelte';
+  import RunLogViewToggle, { type RunLogView } from '$lib/components/runs/run-log-view-toggle.svelte';
   import SandboxConversation from '$lib/components/sandbox-conversation.svelte';
   import SandboxLogRuns from '$lib/components/sandbox-log-runs.svelte';
   import SandboxStructuredRuns from '$lib/components/sandbox-structured-runs.svelte';
@@ -80,8 +81,9 @@
   let target = $state<SandboxRunTarget | undefined>();
   let selectedTargetKey = $state('');
   let tab = $state<'conversation' | 'logs' | 'terminal'>('logs');
-  let logView = $state<'structured' | 'raw'>('structured');
+  let logView = $state<RunLogView>('structured');
   let logViewPinned = false;
+  let rawLogsMounted = $state(false);
   let loading = $state(true);
   let action = $state('');
   let error = $state('');
@@ -198,6 +200,12 @@
     error = '';
     logView = 'structured';
     logViewPinned = false;
+    rawLogsMounted = false;
+    runs = [];
+    conversationRuns = [];
+    historyEvents = [];
+    historyCells = [];
+    turns = [];
     resetTerminal();
     try {
       const [nextSandbox, nextRuns, nextHistoryEvents, cells] = await Promise.all([
@@ -532,34 +540,14 @@
           {#if terminalAvailable}<Tabs.Trigger value="terminal">{t('终端')}</Tabs.Trigger>{/if}
         </Tabs.List>
         {#if tab === 'logs' && runs.length}
-          <div
-            role="group"
-            aria-label={t('日志视图')}
-            class="inline-flex h-8 items-center rounded-lg bg-muted p-0.5 text-xs text-muted-foreground"
-          >
-            <button
-              type="button"
-              aria-pressed={logView === 'structured'}
-              class="rounded-md px-2.5 py-1 transition-colors {logView === 'structured'
-                ? 'bg-background font-medium text-foreground shadow-2xs'
-                : 'hover:text-foreground'}"
-              onclick={() => {
-                logViewPinned = true;
-                logView = 'structured';
-              }}>{t('结构化')}</button
-            >
-            <button
-              type="button"
-              aria-pressed={logView === 'raw'}
-              class="rounded-md px-2.5 py-1 transition-colors {logView === 'raw'
-                ? 'bg-background font-medium text-foreground shadow-2xs'
-                : 'hover:text-foreground'}"
-              onclick={() => {
-                logViewPinned = true;
-                logView = 'raw';
-              }}>{t('原始日志')}</button
-            >
-          </div>
+          <RunLogViewToggle
+            value={logView}
+            onChange={(next) => {
+              logViewPinned = true;
+              logView = next;
+              if (next === 'raw') rawLogsMounted = true;
+            }}
+          />
         {/if}
       </div>
 
@@ -568,23 +556,30 @@
       </Tabs.Content>
       <Tabs.Content value="logs" class="mt-3 min-h-0 flex-1 overflow-hidden">
         {#if runs.length}
-          {#if logView === 'raw'}
-            <SandboxLogRuns
-              {sandboxId}
-              {runs}
-              {activeStream}
-              legacyCells={historyCells.filter((cell) => !cell.runId)}
-              onError={(message) => (error = message)}
-            />
-          {:else}
+          {#if rawLogsMounted || logView === 'raw'}
+            <div class="h-full" class:hidden={logView !== 'raw'}>
+              <SandboxLogRuns
+                {sandboxId}
+                {runs}
+                {activeStream}
+                legacyCells={historyCells.filter((cell) => !cell.runId)}
+                onError={(message) => (error = message)}
+              />
+            </div>
+          {/if}
+          <div class="h-full" class:hidden={logView !== 'structured'}>
             <SandboxStructuredRuns
               {sandboxId}
               {runs}
+              active={tab === 'logs' && logView === 'structured'}
               onRawOnly={() => {
-                if (!logViewPinned) logView = 'raw';
+                if (!logViewPinned) {
+                  rawLogsMounted = true;
+                  logView = 'raw';
+                }
               }}
             />
-          {/if}
+          </div>
         {:else}<RunLogViewer
             query={contextLogQuery}
             lines={fallbackLogLines}

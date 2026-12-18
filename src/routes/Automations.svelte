@@ -11,7 +11,7 @@
   import PageContent from '$lib/components/page-content.svelte';
   import LiveStatusPill from '$lib/components/live-status-pill.svelte';
   import TechnicalDetails from '$lib/components/technical-details.svelte';
-  import { debounce, liveEvents } from '$lib/live-events.svelte';
+  import { subscribeLiveRefresh } from '$lib/live-events.svelte';
   import { preloadMonaco } from '$lib/monaco';
   import { navigate, router } from '$lib/router.svelte';
   import {
@@ -125,43 +125,24 @@
     };
     window.addEventListener('resize', onResize);
     let disposed = false;
-    let staleWhileHidden = false;
-    let liveRefreshing = false;
-    const refreshLive = async () => {
-      if (disposed || editing) return;
-      if (document.hidden) {
-        staleWhileHidden = true;
-        return;
-      }
-      if (loading || liveRefreshing) return;
-      staleWhileHidden = false;
-      liveRefreshing = true;
-      try {
-        const loadedTasks = await listAutomationTasks();
-        if (!disposed) tasks = loadedTasks;
-      } catch {
-        // 实时刷新失败不打断当前浏览。
-      } finally {
-        liveRefreshing = false;
-      }
-    };
-    const refreshSoon = debounce(() => void refreshLive(), 1_000);
-    const unsubscribe = liveEvents.subscribe({
-      onNotice: (notice) => {
-        if (notice.type === 'scheduler.updated' || notice.type === 'scheduler.run.status') refreshSoon();
+    const stopLive = subscribeLiveRefresh({
+      match: (notice) => notice.type === 'scheduler.updated' || notice.type === 'scheduler.run.status',
+      refresh: async () => {
+        if (disposed || editing) return;
+        try {
+          const loadedTasks = await listAutomationTasks();
+          if (!disposed && !editing) tasks = loadedTasks;
+        } catch {
+          // 实时刷新失败不打断当前浏览。
+        }
       },
-      onResync: refreshSoon,
+      isBusy: () => loading,
+      debounceMs: 1_000,
     });
-    const onVisible = () => {
-      if (!document.hidden && staleWhileHidden) refreshSoon();
-    };
-    document.addEventListener('visibilitychange', onVisible);
     return () => {
       disposed = true;
       window.removeEventListener('resize', onResize);
-      document.removeEventListener('visibilitychange', onVisible);
-      unsubscribe();
-      refreshSoon.cancel();
+      stopLive();
     };
   });
 

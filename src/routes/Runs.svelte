@@ -10,10 +10,11 @@
   import { t } from '$lib/i18n.svelte';
   import { getRun, listRunActors, listRunsPage, stopRun, type RunActor } from '../api/runs';
   import { activitiesWithOutcome, RunActivityFeed } from '$lib/run-activity-feed.svelte';
-  import { debounce, liveEvents } from '$lib/live-events.svelte';
+  import { liveEvents, subscribeLiveRefresh } from '$lib/live-events.svelte';
   import { RunStatus, type RunDetail, type RunSummary } from '../gen/agentcompose/v2/agentcompose_pb.js';
   import {
     groupRunsByDay,
+    isActiveRunStatus,
     runFilterFor,
     runListQueryFromSearch,
     runListQueryToSearch,
@@ -58,8 +59,6 @@
   let inspectorVersion = 0;
   let countsAt = 0;
   let refreshedAt = 0;
-  /** 页面在后台时收到的通知，回到前台再刷新。 */
-  let staleWhileHidden = false;
   let inspectorTimer = 0;
   /** 已经「加载更多」时不再整页替换列表，只探测是否有更新的运行。 */
   let newerAvailable = $state(false);
@@ -100,21 +99,14 @@
     const timer = window.setInterval(() => {
       if (!liveEvents.available || Date.now() - refreshedAt >= LIVE_REFRESH_MS) void refresh();
     }, REFRESH_MS);
-    const refreshSoon = debounce(() => void refresh(LIVE_COUNTS_REFRESH_MS), NOTICE_DEBOUNCE_MS);
-    const unsubscribe = liveEvents.subscribe({
-      onNotice: (notice) => {
-        if (notice.type === 'run.status') refreshSoon();
-      },
-      onResync: refreshSoon,
+    const stopLive = subscribeLiveRefresh({
+      match: (notice) => notice.type === 'run.status',
+      refresh: () => refresh(LIVE_COUNTS_REFRESH_MS),
+      isBusy: () => loading || loadingMore,
+      debounceMs: NOTICE_DEBOUNCE_MS,
     });
-    const onVisible = () => {
-      if (!document.hidden && staleWhileHidden) refreshSoon();
-    };
-    document.addEventListener('visibilitychange', onVisible);
     return () => {
-      unsubscribe();
-      refreshSoon.cancel();
-      document.removeEventListener('visibilitychange', onVisible);
+      stopLive();
       window.clearInterval(timer);
       window.clearTimeout(inspectorTimer);
       activityFeed?.stop();
@@ -177,12 +169,7 @@
    * 用户已经加载了更多页时不替换列表，否则会丢掉已加载的内容，只提示有新运行。
    */
   async function refresh(countsInterval = COUNTS_REFRESH_MS): Promise<void> {
-    if (document.hidden) {
-      staleWhileHidden = true;
-      return;
-    }
-    if (loading || loadingMore) return;
-    staleWhileHidden = false;
+    if (document.hidden || loading || loadingMore) return;
     refreshedAt = Date.now();
     const version = listVersion;
     const target = query;
@@ -210,8 +197,7 @@
       if (current && wide && activityFeed) openActivityFeed(current);
       if (
         current &&
-        (current.status === RunStatus.RUNNING ||
-          current.status === RunStatus.PENDING ||
+        (isActiveRunStatus(current.status) ||
           (detail?.summary?.runId === current.runId && detail.summary.status !== current.status))
       )
         void refreshLiveInspector(current);
@@ -288,7 +274,7 @@
       activityFeed = new RunActivityFeed(run.runId, run.projectId, INSPECTOR_EVENTS);
     }
     activityStatus = run.status;
-    void activityFeed?.start(run.status === RunStatus.RUNNING || run.status === RunStatus.PENDING, {
+    void activityFeed?.start(isActiveRunStatus(run.status), {
       finalSeq: run.logSummary?.lastSeq,
       hasLogSummary: Boolean(run.logSummary),
     });
@@ -402,7 +388,7 @@
           {detail}
           activities={activitiesWithOutcome(activityFeed, selected)}
           {history}
-          loading={inspectorLoading}
+          loading={inspectorLoading || (activityFeed !== null && !activityFeed.loaded)}
           onOpen={() => open(selected)}
           onTerminal={() => navigate(`/runs/${selected.runId}/terminal`)}
           onStop={selected.status === RunStatus.RUNNING ? () => stop(selected) : undefined}

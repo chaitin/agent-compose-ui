@@ -82,7 +82,7 @@ type Hub struct {
 	subscribers map[chan Message]struct{}
 	available   bool
 	cancel      context.CancelFunc
-	done        chan struct{}
+	wg          sync.WaitGroup
 	// generation identifies the running daemon subscription, so a stopped one
 	// still unwinding cannot report state over its successor.
 	generation uint64
@@ -119,9 +119,9 @@ func (h *Hub) Subscribe() (messages <-chan Message, unsubscribe func(), ok bool)
 	if h.cancel == nil {
 		ctx, cancel := context.WithCancel(context.Background())
 		h.cancel = cancel
-		h.done = make(chan struct{})
 		h.generation++
-		go h.run(ctx, h.done, h.generation)
+		h.wg.Add(1)
+		go h.run(ctx, h.generation)
 	}
 	return ch, func() { h.unsubscribe(ch) }, true
 }
@@ -166,15 +166,12 @@ func (h *Hub) Close() {
 	if h.cancel != nil {
 		h.cancel()
 	}
-	done := h.done
 	for ch := range h.subscribers {
 		close(ch)
 	}
 	clear(h.subscribers)
 	h.mu.Unlock()
-	if done != nil {
-		<-done
-	}
+	h.wg.Wait()
 }
 
 func (h *Hub) broadcast(generation uint64, message Message) {
@@ -211,8 +208,8 @@ func (h *Hub) setAvailable(generation uint64, available bool) {
 	h.send(Message{Kind: MessageState, Available: available})
 }
 
-func (h *Hub) run(ctx context.Context, done chan struct{}, generation uint64) {
-	defer close(done)
+func (h *Hub) run(ctx context.Context, generation uint64) {
+	defer h.wg.Done()
 	backoff := time.Second
 	cursor := ""
 	for ctx.Err() == nil {

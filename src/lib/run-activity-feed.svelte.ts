@@ -55,6 +55,7 @@ export class RunActivityFeed {
     if (!follow && finalSeq !== undefined && finalSeq > 0n && this.lastSeq >= finalSeq) {
       this.controller = null;
       this.apply();
+      if (this.activities.length === 0 && this.sawOutput) this.rawOnly = true;
       return;
     }
     const controller = new AbortController();

@@ -8,6 +8,7 @@
   import { RunStatus, type RunSummary } from '../../gen/agentcompose/v2/agentcompose_pb.js';
   import type { SandboxHistoryCell } from '../../api/sessions';
   import { compactIdentifier } from '../../model/identifiers';
+  import { selectVisibleSandboxRuns } from '../../model/run-list';
   import { timestampToISOString } from '../../model/timestamps';
   import { formatBeijingTime } from '../../time';
 
@@ -44,17 +45,11 @@
   /* eslint-enable svelte/prefer-svelte-reactivity */
   let downloadController: AbortController | null = null;
 
-  const chronologicalRuns = $derived([...runs].reverse());
-  const visibleRuns = $derived.by(() => {
-    if (chronologicalRuns.length <= visibleRunCount) return chronologicalRuns;
-    const tail = chronologicalRuns.slice(-visibleRunCount);
-    const tailIds = new Set(tail.map((run) => run.runId));
-    const earlierActive = chronologicalRuns.filter(
-      (run) => !tailIds.has(run.runId) && (run.status === RunStatus.RUNNING || run.status === RunStatus.PENDING),
-    );
-    return earlierActive.length ? [...earlierActive, ...tail] : tail;
-  });
-  const hasHiddenRuns = $derived(chronologicalRuns.length > visibleRuns.length);
+  const sandboxRuns = $derived(runs.filter((run) => !run.sandboxId || run.sandboxId === sandboxId));
+  const runWindow = $derived(selectVisibleSandboxRuns(sandboxRuns, visibleRunCount));
+  const chronologicalRuns = $derived(runWindow.chronological);
+  const visibleRuns = $derived(runWindow.visible);
+  const hasHiddenRuns = $derived(runWindow.hiddenCount > 0);
   const sections = $derived(
     [
       ...visibleRuns.map((run) => ({ createdAt: timestampToISOString(run.startedAt || run.createdAt), run })),
@@ -274,7 +269,7 @@
 
 <div data-sandbox-log-stream class="flex h-full min-h-0 min-w-0 flex-col">
   <div class="hidden" aria-hidden="true">
-    {#each chronologicalRuns as run (run.runId)}
+    {#each visibleRuns as run (run.runId)}
       <span data-log-section={run.runId}>{headingFor(run)}</span>
     {/each}
   </div>

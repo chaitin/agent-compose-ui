@@ -1,7 +1,15 @@
 <script lang="ts">
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import { t } from '$lib/i18n.svelte';
-  import { buildActivityGantt, type ActivityGanttRow } from '../../../model/run-activity';
+  import {
+    activityBarClass,
+    activityContentClass,
+    activityDisplayText,
+    activityDotClass,
+    activityTextClass,
+    buildActivityGantt,
+    type ActivityGanttRow,
+  } from '../../../model/run-activity';
   import { RUN_ACTIVITY_LABEL, type RunActivity } from '../../../model/run-list';
 
   const DEFAULT_VISIBLE = 200;
@@ -31,7 +39,7 @@
     nowMs = Date.now();
     const timer = window.setInterval(() => {
       if (!document.hidden) nowMs = Date.now();
-    }, 250);
+    }, 1_000);
     return () => window.clearInterval(timer);
   });
 
@@ -45,34 +53,6 @@
     }),
   );
 
-  function textClass(item: RunActivity): string {
-    if (item.failed) return 'text-destructive';
-    if (item.kind === 'status' || item.kind === 'reasoning') return 'text-muted-foreground';
-    return 'text-foreground';
-  }
-
-  function dotClass(item: RunActivity): string {
-    if (item.failed) return 'bg-destructive';
-    if (item.pending) return 'bg-primary animate-pulse';
-    if (item.kind === 'tool') return 'bg-sky-500 dark:bg-sky-400';
-    if (item.kind === 'reasoning') return 'bg-violet-500/80 dark:bg-violet-400/80';
-    if (item.kind === 'reply') return 'bg-emerald-500/80 dark:bg-emerald-400/80';
-    return 'bg-faint/70';
-  }
-
-  function barClass(item: RunActivity): string {
-    if (item.failed) return 'bg-destructive/80';
-    if (item.pending) return 'bg-primary/80 animate-pulse';
-    if (item.kind === 'tool') return 'bg-sky-500/75 dark:bg-sky-400/75';
-    if (item.kind === 'reasoning') return 'bg-violet-500/75 dark:bg-violet-400/75';
-    if (item.kind === 'reply') return 'bg-emerald-500/75 dark:bg-emerald-400/75';
-    return 'bg-muted-foreground/50';
-  }
-
-  function rowText(item: RunActivity): string {
-    return (item.translate ? t(item.text) : item.text) || '—';
-  }
-
   function badgeText(row: ActivityGanttRow): string {
     const parts: string[] = [];
     if (row.durationLabel) parts.push(row.durationLabel);
@@ -84,7 +64,7 @@
 
 {#snippet ganttRow(row: ActivityGanttRow, expandable: boolean)}
   {@const item = row.item}
-  {@const text = rowText(item)}
+  {@const text = activityDisplayText(item, t)}
   {@const depth = item.depth ?? 0}
   {@const badge = badgeText(row)}
   <div
@@ -96,15 +76,10 @@
       {:else}
         <span class="size-3 shrink-0"></span>
       {/if}
-      <span class="size-1.5 shrink-0 rounded-full {dotClass(item)}"></span>
+      <span class="size-1.5 shrink-0 rounded-full {activityDotClass(item)}"></span>
       <span class="shrink-0 text-[11px] text-faint">{t(RUN_ACTIVITY_LABEL[item.kind])}</span>
-      <span
-        title={text}
-        class="min-w-0 truncate {textClass(item)} {item.kind === 'tool'
-          ? 'font-mono text-[11.5px]'
-          : item.kind === 'reasoning'
-            ? 'italic'
-            : ''}">{text}</span
+      <span title={text} class="min-w-0 truncate {activityTextClass(item)} {activityContentClass(item.kind)}"
+        >{text}</span
       >
     </div>
 
@@ -120,7 +95,7 @@
       <span class="pointer-events-none absolute inset-y-0 left-3/4 border-l border-border/45"></span>
       {#if row.hasSpan}
         <span
-          class="absolute h-3.5 min-w-[4px] rounded-[3px] {barClass(item)}"
+          class="absolute h-3.5 min-w-[4px] rounded-[3px] {activityBarClass(item)}"
           style="left: {row.leftPct}%; width: {row.widthPct}%;"
         ></span>
         <span
@@ -133,7 +108,7 @@
         >
       {:else}
         <span
-          class="absolute h-3.5 w-1.5 -translate-x-1/2 rounded-full {barClass(item)}"
+          class="absolute h-3.5 w-1.5 -translate-x-1/2 rounded-full {activityBarClass(item)}"
           style="left: {Math.min(99.5, Math.max(0.5, row.leftPct))}%;"
         ></span>
         <span

@@ -19,6 +19,7 @@
   import { liveEvents } from '$lib/live-events.svelte';
   import RunActivityGantt from '$lib/components/runs/run-activity-gantt.svelte';
   import RunLogFacts from '$lib/components/runs/run-log-facts.svelte';
+  import RunLogViewToggle, { type RunLogView } from '$lib/components/runs/run-log-view-toggle.svelte';
   import {
     getSandboxContext,
     listSandboxHistoryCells,
@@ -29,6 +30,7 @@
   import { RunStatus, type RunDetail } from '../gen/agentcompose/v2/agentcompose_pb.js';
   import { presentAgentOutput } from '../model/agent-output';
   import {
+    isActiveRunStatus,
     RUN_STATE_LABEL,
     runDuration,
     runSourceLabel,
@@ -75,7 +77,7 @@
 
   const summary = $derived(detail?.summary);
   // 「运行日志」页签内提供结构化 / 原始日志双视图：结构化视图读结构化运行日志，切离或切到原始日志时暂停流，切回从 lastSeq 续读。
-  let logView = $state<'structured' | 'raw'>('structured');
+  let logView = $state<RunLogView>('structured');
   let logViewPinned = false;
   let activityFeed = $state<RunActivityFeed | null>(null);
   let activityFeedFor = '';
@@ -101,7 +103,7 @@
     }
   });
 
-  function chooseLogView(next: 'structured' | 'raw'): void {
+  function chooseLogView(next: RunLogView): void {
     logViewPinned = true;
     logView = next;
   }
@@ -251,10 +253,6 @@
     } catch {
       if (version === loadVersion && targetRunId === runId) scheduleStatusPoll(targetRunId, version);
     }
-  }
-
-  function isActiveRunStatus(status: RunStatus | undefined): boolean {
-    return status === RunStatus.PENDING || status === RunStatus.RUNNING;
   }
 
   async function loadConversationHistory(sandboxId: string, targetRunId: string, version: number): Promise<void> {
@@ -473,28 +471,7 @@
             ></Tabs.List
           >
           {#if tab === 'logs'}
-            <div
-              role="group"
-              aria-label={t('日志视图')}
-              class="inline-flex h-8 items-center rounded-lg bg-muted p-0.5 text-xs text-muted-foreground"
-            >
-              <button
-                type="button"
-                aria-pressed={logView === 'structured'}
-                class="rounded-md px-2.5 py-1 transition-colors {logView === 'structured'
-                  ? 'bg-background font-medium text-foreground shadow-2xs'
-                  : 'hover:text-foreground'}"
-                onclick={() => chooseLogView('structured')}>{t('结构化')}</button
-              >
-              <button
-                type="button"
-                aria-pressed={logView === 'raw'}
-                class="rounded-md px-2.5 py-1 transition-colors {logView === 'raw'
-                  ? 'bg-background font-medium text-foreground shadow-2xs'
-                  : 'hover:text-foreground'}"
-                onclick={() => chooseLogView('raw')}>{t('原始日志')}</button
-              >
-            </div>
+            <RunLogViewToggle value={logView} onChange={chooseLogView} />
           {/if}
         </div>
         <Tabs.Content value="chat" class="mt-4 min-h-0 flex-1 overflow-hidden">
@@ -546,7 +523,9 @@
                 </p>{:else if summary}<RunActivityGantt
                   activities={activityItems}
                   startedAt={runStartedAt(summary)}
-                  completedAt={timestampToISOString(summary.completedAt || summary.updatedAt)}
+                  completedAt={isActiveRunStatus(summary.status)
+                    ? timestampToISOString(summary.completedAt)
+                    : timestampToISOString(summary.completedAt || summary.updatedAt)}
                   running={isActiveRunStatus(summary.status)}
                 />{/if}
             </div>

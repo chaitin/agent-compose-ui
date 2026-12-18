@@ -121,3 +121,81 @@ export function debounce(call: () => void, ms: number): { (): void; cancel(): vo
   run.cancel = () => window.clearTimeout(timer);
   return run;
 }
+
+export type LiveRefreshOptions = {
+  /** 过滤关心的实时通知；返回 true 才触发刷新。可在回调中记录变更的资源 ID。 */
+  match: (notice: LiveNotice) => boolean;
+  /** 断线重连或服务端要求重新同步时的钩子（在触发刷新前调用）。 */
+  onResync?: () => void;
+  /** 执行实际刷新；运行期间若再次收到通知，会在本次结束后自动补刷一次。 */
+  refresh: () => void | Promise<void>;
+  /** 当前页面正在主加载或手动刷新时返回 true：延后重试而不是丢弃通知。 */
+  isBusy?: () => boolean;
+  /** 防抖间隔（ms），同时用作 busy 态重试间隔。 */
+  debounceMs: number;
+};
+
+/**
+ * 统一的列表页实时刷新订阅：集中处理 debounce、后台挂起切回前台补刷、
+ * 在途防重入与 trailing rerun，避免各页面重复样板以及并发覆盖/漏通知。
+ */
+export function subscribeLiveRefresh(options: LiveRefreshOptions): () => void {
+  let disposed = false;
+  let inFlight = false;
+  let pending = false;
+  let staleWhileHidden = false;
+  let retryTimer = 0;
+
+  const run = async (): Promise<void> => {
+    if (disposed) return;
+    if (document.hidden) {
+      staleWhileHidden = true;
+      return;
+    }
+    if (inFlight) {
+      pending = true;
+      return;
+    }
+    if (options.isBusy?.()) {
+      pending = true;
+      window.clearTimeout(retryTimer);
+      retryTimer = window.setTimeout(() => void run(), options.debounceMs);
+      return;
+    }
+    staleWhileHidden = false;
+    pending = false;
+    inFlight = true;
+    try {
+      await options.refresh();
+    } finally {
+      inFlight = false;
+      if (!disposed && pending) {
+        pending = false;
+        schedule();
+      }
+    }
+  };
+
+  const schedule = debounce(() => void run(), options.debounceMs);
+  const unsubscribe = liveEvents.subscribe({
+    onNotice: (notice) => {
+      if (options.match(notice)) schedule();
+    },
+    onResync: () => {
+      options.onResync?.();
+      schedule();
+    },
+  });
+  const onVisible = () => {
+    if (!document.hidden && (staleWhileHidden || pending)) schedule();
+  };
+  document.addEventListener('visibilitychange', onVisible);
+
+  return () => {
+    disposed = true;
+    unsubscribe();
+    schedule.cancel();
+    window.clearTimeout(retryTimer);
+    document.removeEventListener('visibilitychange', onVisible);
+  };
+}

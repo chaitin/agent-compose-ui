@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { debounce, liveEvents, type LiveNotice } from '$lib/live-events.svelte';
+  import { subscribeLiveRefresh, type LiveNotice } from '$lib/live-events.svelte';
   import { SvelteURLSearchParams } from 'svelte/reactivity';
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
@@ -13,6 +13,7 @@
   import { Button } from '$lib/components/ui/button';
   import { navigate, router } from '$lib/router.svelte';
   import { t } from '$lib/i18n.svelte';
+  import { mapConcurrent } from '../api/concurrency';
   import { listAllSandboxContexts, listSandboxContexts, type SandboxContext } from '../api/sessions';
   import { listRunsPage } from '../api/runs';
   import { listProjectAgentContext } from '../api/agents';
@@ -87,8 +88,6 @@
   let changedSandboxIds: Record<string, true> | null = {};
   /** 每次主动加载（切换筛选、翻页、手动刷新）递增，避免在途的实时刷新写回旧条件的结果。 */
   let pageVersion = 0;
-  let liveRefreshing = false;
-  let liveRetryTimer = 0;
   /** 离开页面后，还在路上的实时刷新不再写状态（applyPage 会改地址栏）。 */
   let disposed = false;
 
@@ -97,26 +96,18 @@
   onMount(() => {
     void start();
     if (agentName) void loadProjectAgents();
-    const refreshSoon = debounce(() => void refreshLive(), LIVE_REFRESH_DEBOUNCE_MS);
-    const unsubscribe = liveEvents.subscribe({
-      onNotice: (notice) => {
-        if (noteChange(notice)) refreshSoon();
-      },
+    const stopLive = subscribeLiveRefresh({
+      match: noteChange,
       onResync: () => {
         changedSandboxIds = null;
-        refreshSoon();
       },
+      refresh: refreshLive,
+      isBusy: () => loading || refreshing,
+      debounceMs: LIVE_REFRESH_DEBOUNCE_MS,
     });
-    const onVisible = () => {
-      if (!document.hidden && (changedSandboxIds === null || Object.keys(changedSandboxIds).length > 0)) refreshSoon();
-    };
-    document.addEventListener('visibilitychange', onVisible);
     return () => {
       disposed = true;
-      unsubscribe();
-      refreshSoon.cancel();
-      window.clearTimeout(liveRetryTimer);
-      document.removeEventListener('visibilitychange', onVisible);
+      stopLive();
     };
   });
 
@@ -135,16 +126,10 @@
    * 不清空已有的统计，免得整页闪成「加载中」。
    */
   async function refreshLive(): Promise<void> {
-    if (disposed || document.hidden) return;
-    if (loading || refreshing || liveRefreshing) {
-      window.clearTimeout(liveRetryTimer);
-      liveRetryTimer = window.setTimeout(() => void refreshLive(), LIVE_REFRESH_DEBOUNCE_MS);
-      return;
-    }
+    if (disposed) return;
     const version = pageVersion;
     const changed = changedSandboxIds;
     changedSandboxIds = {};
-    liveRefreshing = true;
     try {
       const response = await loadPage(!status && offset === 0);
       if (disposed || version !== pageVersion) return;
@@ -153,13 +138,11 @@
       const stale = changed ? visible.filter((item) => Boolean(changed[item.id])) : visible;
       const staleIds = new Set(stale.map((item) => item.id));
       const unloaded = visible.filter((item) => !staleIds.has(item.id));
-      if (unloaded.length) await loadActivity(unloaded);
+      if (unloaded.length) await fetchActivity(unloaded, false, version);
       if (disposed || version !== pageVersion) return;
-      if (stale.length) await reloadActivity(stale);
+      if (stale.length) await fetchActivity(stale, true, version);
     } catch {
       // 实时刷新失败不打断浏览；下一条通知或手动刷新再试。
-    } finally {
-      liveRefreshing = false;
     }
   }
 
@@ -242,7 +225,7 @@
         automationRuns = {};
         tasks = {};
       }
-      void loadActivity([...running, ...response.sessions]);
+      void fetchActivity([...running, ...response.sessions], false, version);
     } catch (cause) {
       if (version === pageVersion) error = cause instanceof Error ? cause.message : t('请求失败');
     } finally {
@@ -262,52 +245,47 @@
     syncURL();
   }
 
-  /** 重查已经查过的 sandbox：查到新结果才替换，旧结果在此之前保持显示。 */
-  async function reloadActivity(items: SandboxContext[]): Promise<void> {
-    const found = await listSandboxActivity(
-      items.map((item) => ({ sandboxId: item.id, projectId: item.projectId })),
-    ).catch(() => null);
-    if (found) {
-      tasks = { ...tasks, ...Object.fromEntries(items.map((item) => [item.id, found.tasks.get(item.id) ?? null])) };
-      automationRuns = {
-        ...automationRuns,
-        ...Object.fromEntries(items.map((item) => [item.id, found.executions.get(item.id) ?? null])),
-      };
-    }
-    await loadRunStats(
-      items.filter((item) => !automationRuns[item.id]),
-      true,
-    );
-  }
-
   /** 后端没有批量接口，只能每个 sandbox 查一次；限制并发，避免一页 50 个请求同时打到 daemon。 */
   const RUN_STATS_CONCURRENCY = 4;
 
   /** 先一次查回自动化执行和任务；只有没有自动化执行的 sandbox 才逐个查智能体运行。 */
-  async function loadActivity(items: SandboxContext[]): Promise<void> {
-    const unknown = items.filter((item) => !(item.id in automationRuns));
-    if (unknown.length) {
+  async function fetchActivity(items: SandboxContext[], reload: boolean, version: number): Promise<void> {
+    const targets = reload ? items : items.filter((item) => !(item.id in automationRuns));
+    if (targets.length) {
       const found = await listSandboxActivity(
-        unknown.map((item) => ({ sandboxId: item.id, projectId: item.projectId })),
+        targets.map((item) => ({ sandboxId: item.id, projectId: item.projectId })),
       ).catch(() => null);
-      tasks = { ...tasks, ...Object.fromEntries(unknown.map((item) => [item.id, found?.tasks.get(item.id) ?? null])) };
-      automationRuns = {
-        ...automationRuns,
-        ...Object.fromEntries(unknown.map((item) => [item.id, found?.executions.get(item.id) ?? null])),
-      };
+      if (disposed || version !== pageVersion) return;
+      if (found || !reload) {
+        tasks = {
+          ...tasks,
+          ...Object.fromEntries(targets.map((item) => [item.id, found?.tasks.get(item.id) ?? null])),
+        };
+        automationRuns = {
+          ...automationRuns,
+          ...Object.fromEntries(targets.map((item) => [item.id, found?.executions.get(item.id) ?? null])),
+        };
+      }
     }
-    await loadRunStats(items.filter((item) => !automationRuns[item.id]));
+    await loadRunStats(
+      items.filter((item) => !automationRuns[item.id]),
+      reload,
+      version,
+    );
   }
 
-  async function loadRunStats(items: SandboxContext[], reload = false): Promise<void> {
-    const queue = reload ? [...items] : items.filter((item) => !runStats[item.id]);
+  async function loadRunStats(items: SandboxContext[], reload: boolean, version: number): Promise<void> {
+    const queue = reload ? items : items.filter((item) => !runStats[item.id]);
     if (!queue.length) return;
     let pending: Record<string, { total: number; latest: RunSummary | undefined }> = {};
     let flushTimer = 0;
     const flush = () => {
       window.clearTimeout(flushTimer);
       flushTimer = 0;
-      if (!Object.keys(pending).length) return;
+      if (disposed || version !== pageVersion || !Object.keys(pending).length) {
+        pending = {};
+        return;
+      }
       runStats = { ...runStats, ...pending };
       pending = {};
     };
@@ -315,20 +293,20 @@
       if (flushTimer) return;
       flushTimer = window.setTimeout(flush, 100);
     };
-    const worker = async (): Promise<void> => {
-      for (let item = queue.shift(); item; item = queue.shift()) {
+    try {
+      await mapConcurrent(queue, RUN_STATS_CONCURRENCY, async (item) => {
+        if (disposed || version !== pageVersion) return;
         const id = item.id;
         try {
           const page = await listRunsPage({ sandboxId: id, limit: 1 });
+          if (disposed || version !== pageVersion) return;
           pending[id] = { total: page.total, latest: page.runs[0] };
         } catch {
+          if (disposed || version !== pageVersion) return;
           pending[id] = { total: 0, latest: undefined };
         }
         scheduleFlush();
-      }
-    };
-    try {
-      await Promise.all(Array.from({ length: RUN_STATS_CONCURRENCY }, worker));
+      });
     } finally {
       flush();
     }
