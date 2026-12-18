@@ -8,18 +8,26 @@ import (
 	"net/http"
 	"net/http/httputil"
 	"net/url"
+	"path"
 	"strings"
 	"time"
 
 	"golang.org/x/net/http2"
 )
 
+// watchEventsPath is the daemon's observation-event subscription. Its
+// scheduler payloads carry the same payload_json this proxy removes from
+// scheduler responses, and an unending stream cannot be filtered after it is
+// read whole, so the proxy never forwards it: the UI server subscribes on its
+// own and passes on only what the browser needs.
+const watchEventsPath = "/agentcompose.v2.EventService/WatchEvents"
+
 func NewBackendProxy(backend *url.URL) http.Handler {
-	return newBackendProxy(backend, defaultTransport(), nil)
+	return refuseUnfilterable(newBackendProxy(backend, defaultTransport(), nil))
 }
 
 func NewTokenBackendProxy(backend *url.URL) http.Handler {
-	return newBackendProxy(backend, tokenTransport(backend), func(req *http.Request) {
+	return refuseUnfilterable(newBackendProxy(backend, tokenTransport(backend), func(req *http.Request) {
 		for _, name := range []string{
 			"Authorization", "Cookie", "Proxy-Authorization", "Forwarded",
 			"X-Forwarded-Host", "X-Forwarded-Proto", "X-Real-IP",
@@ -28,6 +36,19 @@ func NewTokenBackendProxy(backend *url.URL) http.Handler {
 		}
 		// A nil X-Forwarded-For value prevents ReverseProxy from synthesizing one.
 		req.Header["X-Forwarded-For"] = nil
+	}))
+}
+
+func refuseUnfilterable(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if path.Clean("/"+r.URL.Path) == watchEventsPath {
+			// 403 maps to PERMISSION_DENIED for Connect and gRPC-Web clients.
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusForbidden)
+			_, _ = w.Write([]byte(`{"error":"event subscriptions are not proxied"}` + "\n"))
+			return
+		}
+		next.ServeHTTP(w, r)
 	})
 }
 
@@ -65,6 +86,9 @@ func newBackendProxy(backend *url.URL, transport http.RoundTripper, amend func(*
 	}
 	return proxy
 }
+
+// DaemonTransport is the transport the UI server uses for its own daemon calls.
+func DaemonTransport() http.RoundTripper { return defaultTransport() }
 
 func defaultTransport() *http.Transport {
 	return &http.Transport{

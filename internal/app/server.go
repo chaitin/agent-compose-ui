@@ -18,12 +18,14 @@ import (
 	"agent-compose-ui/internal/audit"
 	"agent-compose-ui/internal/auth"
 	"agent-compose-ui/internal/config"
+	"agent-compose-ui/internal/eventhub"
 	"agent-compose-ui/internal/projectdeploy"
 	"agent-compose-ui/internal/proxy"
 	"agent-compose-ui/internal/tasks"
 	"agent-compose-ui/internal/terminal"
 	"agent-compose-ui/internal/tokenproxy"
 
+	"github.com/chaitin/agent-compose/proto/agentcompose/v2/agentcomposev2connect"
 	"github.com/labstack/echo/v4"
 	"github.com/labstack/echo/v4/middleware"
 	"github.com/samber/do/v2"
@@ -80,6 +82,7 @@ func Register(di do.Injector) {
 	do.Provide(di, NewProjectDeployHandler)
 	do.Provide(di, NewAgentRecordsHandler)
 	do.Provide(di, NewTasksHandler)
+	do.Provide(di, NewEventHub)
 	do.Provide(di, NewAuditRuntime)
 	do.Provide(di, NewTokenRuntime)
 	do.Provide(di, NewTerminalBridge)
@@ -123,6 +126,7 @@ func NewEcho(di do.Injector) (*echo.Echo, error) {
 		do.MustInvoke[*TokenRuntime](di).Management,
 		do.MustInvoke[*AuditRuntime](di),
 		do.MustInvoke[*tasks.Handler](di),
+		do.MustInvoke[*eventhub.Hub](di),
 	)
 	return app, nil
 }
@@ -133,6 +137,14 @@ func NewAuthManager(di do.Injector) (*auth.Manager, error) {
 
 func NewBackendProxy(di do.Injector) (http.Handler, error) {
 	return proxy.NewBackendProxy(do.MustInvoke[*url.URL](di)), nil
+}
+
+// NewEventHub keeps the UI server's single daemon event subscription. It
+// connects only while a browser listens, and only to a daemon that offers it.
+func NewEventHub(di do.Injector) (*eventhub.Hub, error) {
+	backend := do.MustInvoke[*url.URL](di)
+	client := agentcomposev2connect.NewEventServiceClient(&http.Client{Transport: proxy.DaemonTransport()}, backend.String())
+	return eventhub.New(client, do.MustInvoke[*slog.Logger](di), eventhub.Options{}), nil
 }
 
 func NewProjectDeployHandler(di do.Injector) (*projectdeploy.Handler, error) {
@@ -216,11 +228,14 @@ func NewTerminalBridge(di do.Injector) (*terminal.Bridge, error) {
 
 func NewHTTPServer(di do.Injector) (*http.Server, error) {
 	cfg := do.MustInvoke[config.Config](di)
-	return &http.Server{
+	server := &http.Server{
 		Addr:              cfg.ListenAddr,
 		Handler:           do.MustInvoke[*echo.Echo](di),
 		ReadHeaderTimeout: 15 * time.Second,
-	}, nil
+	}
+	// Event streams never go idle; closing the hub ends them so Shutdown can.
+	server.RegisterOnShutdown(do.MustInvoke[*eventhub.Hub](di).Close)
+	return server, nil
 }
 
 func NewTokenHTTPServer(di do.Injector) (*http.Server, error) {
@@ -243,6 +258,7 @@ func registerRoutes(
 	tokenManagement http.Handler,
 	audits *AuditRuntime,
 	taskLookups http.Handler,
+	events *eventhub.Hub,
 ) {
 	app.GET("/api/auth/status", authManager.HandleStatus)
 	app.HEAD("/api/auth/status", authManager.HandleStatus)
@@ -266,6 +282,7 @@ func registerRoutes(
 	app.GET("/api/ui/v1/tasks", authManager.Protect(echo.WrapHandler(taskLookups)))
 	app.POST("/api/ui/v1/sandbox-tasks", authManager.Protect(echo.WrapHandler(taskLookups)))
 	app.POST("/api/ui/v1/event-tasks", authManager.Protect(echo.WrapHandler(taskLookups)))
+	app.GET(eventhub.StreamPath, authManager.Protect(echo.WrapHandler(events.Handler())))
 	app.GET(terminal.AttachPath, authManager.Protect(echo.WrapHandler(terminalBridge)))
 	app.Any("/*", authManager.Protect(echo.WrapHandler(audits.Middleware.Wrap(backend))))
 }

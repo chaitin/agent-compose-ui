@@ -6,7 +6,7 @@
   "scripts": {
     "build:ui": "vite build",
     "dev:ui": "vite",
-    "gen:api": "rm -rf src/gen && mkdir -p src/gen && protoc --plugin=./node_modules/.bin/protoc-gen-es --plugin=./node_modules/.bin/protoc-gen-connect-es -I ../agent-compose/proto --es_out src/gen --es_opt target=ts,import_extension=.js --connect-es_out src/gen --connect-es_opt target=ts,import_extension=.js health/v1/health.proto agentcompose/v2/agentcompose.proto && node scripts/normalize-generated-eof.mjs src/gen",
+    "gen:api": "rm -rf src/gen && mkdir -p src/gen && protoc --plugin=./node_modules/.bin/protoc-gen-es --plugin=./node_modules/.bin/protoc-gen-connect-es -I ../agent-compose/proto --es_out src/gen --es_opt target=ts,import_extension=.js --connect-es_out src/gen --connect-es_opt target=ts,import_extension=.js health/v1/health.proto agentcompose/v2/agentcompose.proto agentcompose/v2/errors.proto agentcompose/v2/sandbox_workspace.proto && node scripts/normalize-generated-eof.mjs src/gen",
     "check:ui": "svelte-check --tsconfig ./tsconfig.check.json && vite build",
     "format:check": "prettier --check 'src/**/*.{svelte,ts}' '*.{json,ts}'",
     "format": "prettier --write 'src/**/*.{svelte,ts}' '*.{json,ts}'",

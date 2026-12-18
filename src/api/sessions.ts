@@ -1,9 +1,12 @@
 import {
   RunEventKind,
-  type RunEvent,
+  RunMessageRole,
+  RunStatus,
+  type RunMessage,
   type Sandbox,
   type WatchSandboxResponse,
 } from '../gen/agentcompose/v2/agentcompose_pb.js';
+import { isUnimplemented } from './run-log';
 import { runClient, sandboxClient } from './client';
 import { presentAgentOutput } from '../model/agent-output';
 import { timestampToISOString as timestampString } from '../model/timestamps';
@@ -160,16 +163,27 @@ export async function listWorkSessionEvents(id: string): Promise<WorkSessionEven
   return (await workSessionHistory(id)).events;
 }
 
-export async function listSandboxExecutionEvents(id: string): Promise<RunEvent[]> {
-  const events: RunEvent[] = [];
-  let offset = 0;
-  for (;;) {
-    const response = await runClient.listSandboxRunEvents({ sandboxId: id, limit: 500, offset });
-    events.push(...response.events);
-    if (offset + response.events.length >= response.total || response.events.length === 0) break;
-    offset += response.events.length;
+/** 首次遇到不支持 ListRunMessages 的老 daemon 后记住结果，之后直接走降级。 */
+let runMessagesSupported: boolean | undefined;
+
+/** sandbox 里所有运行的对话消息；daemon 不支持 ListRunMessages 时返回 null，由调用方降级。 */
+async function listSandboxMessages(id: string): Promise<RunMessage[] | null> {
+  if (runMessagesSupported === false) return null;
+  const messages: RunMessage[] = [];
+  let pageToken = '';
+  try {
+    do {
+      const response = await runClient.listRunMessages({ sandboxId: id, limit: 500, pageToken });
+      messages.push(...response.messages);
+      pageToken = response.nextPageToken;
+    } while (pageToken);
+  } catch (cause) {
+    if (!isUnimplemented(cause)) throw cause;
+    runMessagesSupported = false;
+    return null;
   }
-  return events;
+  runMessagesSupported = true;
+  return messages;
 }
 
 function workSessionHistory(id: string): Promise<WorkSessionHistory> {
@@ -190,14 +204,63 @@ async function loadWorkSessionHistory(id: string): Promise<WorkSessionHistory> {
     return legacyHistory;
   }
   const firstV2RunAt = timestampString(runs[0].createdAt);
+  const messages = await listSandboxMessages(id);
+  const { cells, events } = messages
+    ? historyFromMessages(runs, messages)
+    : await historyFromRunEvents(id, legacyHistory);
+  cells.push(...legacyHistory.cells.filter((cell) => isBeforeV2History(cell.createdAt, firstV2RunAt)));
+  events.push(...legacyHistory.events.filter((event) => isBeforeV2History(event.createdAt, firstV2RunAt)));
+  cells.sort((left, right) => left.createdAt.localeCompare(right.createdAt));
+  events.sort((left, right) => left.createdAt.localeCompare(right.createdAt));
+  return { cells, events };
+}
+
+/** ListRunMessages：消息本身只有文本；成败和退出码取自运行的结果（RunSummary）。 */
+function historyFromMessages(runs: SandboxRuns, messages: RunMessage[]): WorkSessionHistory {
+  const runById = new Map(runs.map((run) => [run.runId, run]));
   const cells: WorkSessionCell[] = [];
   const events: WorkSessionEvent[] = [];
-  const historyAvailableRunIds = new Set<string>();
+  for (const message of messages) {
+    const run = runById.get(message.runId);
+    const user = message.role === RunMessageRole.USER;
+    const active = run?.status === RunStatus.PENDING || run?.status === RunStatus.RUNNING;
+    const success = run ? active || run.status === RunStatus.SUCCEEDED : true;
+    cells.push({
+      id: message.id,
+      runId: message.runId,
+      source: user ? message.text : '',
+      output: user ? '' : presentAgentOutput(message.text),
+      type: CellType.AGENT,
+      exitCode: run?.exitCode ?? 0,
+      success,
+      createdAt: timestampString(message.createdAt),
+      agent: message.agent,
+      agentSessionId: '',
+      stopReason: success || message.stopReason === 'completed' ? '' : message.stopReason,
+      running: Boolean(active),
+    });
+  }
+  for (const run of runs) {
+    if (run.status === RunStatus.PENDING || run.status === RunStatus.RUNNING) continue;
+    events.push({
+      id: `${run.runId}-status`,
+      type: 'run.status',
+      level: run.status === RunStatus.FAILED ? 'error' : 'info',
+      message: run.error || RunStatus[run.status].toLowerCase(),
+      createdAt: timestampString(run.completedAt || run.updatedAt),
+    });
+  }
+  return { cells, events };
+}
+
+/** 仅用于老 daemon（≤ v2612.1.0，不支持 ListRunMessages）的最小降级：隔离在此模块内部。 */
+async function historyFromRunEvents(id: string, legacyHistory: WorkSessionHistory): Promise<WorkSessionHistory> {
+  const cells: WorkSessionCell[] = [];
+  const events: WorkSessionEvent[] = [];
   const runIdByLegacyCellId = new Map<string, string>();
   let offset = 0;
   for (;;) {
     const response = await runClient.listSandboxRunEvents({ sandboxId: id, limit: 500, offset });
-    for (const runId of response.historyAvailableRunIds) historyAvailableRunIds.add(runId);
     for (const item of response.events) {
       if (item.kind === RunEventKind.USER_MESSAGE || item.kind === RunEventKind.AGENT_MESSAGE)
         cells.push({
@@ -230,39 +293,7 @@ async function loadWorkSessionHistory(id: string): Promise<WorkSessionHistory> {
     if (next >= response.total || response.events.length === 0) break;
     offset = next;
   }
-  for (const run of runs) {
-    if (!historyAvailableRunIds.has(run.runId)) {
-      // Conversation fallback only. The run-log view loads its own tail and must not reuse this 1000-line copy.
-      let logs = '';
-      for await (const chunk of runClient.followRunLogs({
-        runId: run.runId,
-        projectId: run.projectId,
-        follow: false,
-        tailLines: 1000,
-        tailSet: true,
-      }))
-        logs += chunk.data;
-      if (logs)
-        cells.push({
-          id: `${run.runId}-legacy-log`,
-          source: '',
-          output: logs,
-          type: CellType.AGENT,
-          exitCode: 0,
-          success: true,
-          createdAt: timestampString(run.createdAt),
-          agent: run.agentName,
-          agentSessionId: '',
-          stopReason: '旧运行：仅日志记录',
-          running: false,
-        });
-    }
-  }
   mergeLegacyRunOutputs(cells, legacyHistory.cells, runIdByLegacyCellId);
-  cells.push(...legacyHistory.cells.filter((cell) => isBeforeV2History(cell.createdAt, firstV2RunAt)));
-  events.push(...legacyHistory.events.filter((event) => isBeforeV2History(event.createdAt, firstV2RunAt)));
-  cells.sort((left, right) => left.createdAt.localeCompare(right.createdAt));
-  events.sort((left, right) => left.createdAt.localeCompare(right.createdAt));
   return { cells, events };
 }
 

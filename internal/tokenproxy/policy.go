@@ -22,6 +22,8 @@ var readOnlyProcedures = map[string]struct{}{
 	"/agentcompose.v2.RunService/FollowRunLogs":                   {},
 	"/agentcompose.v2.RunService/ListRunEvents":                   {},
 	"/agentcompose.v2.RunService/ListSandboxRunEvents":            {},
+	"/agentcompose.v2.RunService/ListRunMessages":                 {},
+	"/agentcompose.v2.EventService/GetEventStreamCapabilities":    {},
 	"/agentcompose.v2.ImageService/ListImages":                    {},
 	"/agentcompose.v2.ImageService/InspectImage":                  {},
 	"/agentcompose.v2.CacheService/ListCaches":                    {},

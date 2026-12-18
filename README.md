@@ -138,6 +138,17 @@ The daemon must not use
 `AGENT_COMPOSE_AUTH_TOKEN` with this proxy: managed API Tokens are removed
 before requests are forwarded upstream.
 
+## Live updates
+
+Pages update as runs, sandboxes and automations change when the daemon runs
+with `EVENT_STREAM_ENABLED=true`. The UI server then holds one
+`EventService.WatchEvents` subscription, opened only while a browser is
+listening, and passes on to browsers at `/api/ui/v1/events/stream`
+(Server-Sent Events) which run, sandbox or scheduler changed, never event
+payloads. Without it, or against an older daemon, pages poll as before. Neither
+proxy forwards `WatchEvents` itself: its scheduler payloads cannot be redacted
+on an unending stream.
+
 ## Deploy
 
 `nginx/Dockerfile` builds the Svelte UI and the Go UI server, then packages both

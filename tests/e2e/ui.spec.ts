@@ -1567,7 +1567,7 @@ test('shows retained run diagnostics and an interactive sandbox terminal', async
   await navigateInApp(page, `/runs/${retainedRunId}`);
 
   await expect(page.locator('[data-page-header]').getByText('失败', { exact: true })).toBeVisible();
-  // 运行详情默认打开运行日志，对话排在日志和智能体记录之后。
+  // 运行详情默认打开运行日志，智能体记录页签已由结构化运行日志取代。
   await expect(page.getByRole('tab', { name: '运行日志' })).toHaveAttribute('data-state', 'active');
   await page.getByRole('tab', { name: '对话', exact: true }).click();
   await expect(page.getByRole('tabpanel', { name: '对话' }).getByText('Reply with OK only.')).toBeVisible();
@@ -1575,7 +1575,7 @@ test('shows retained run diagnostics and an interactive sandbox terminal', async
   await expect(page.getByPlaceholder('搜索当前对话')).toBeVisible();
   await expect(page.getByPlaceholder('输入消息，Shift + Enter 换行')).toBeVisible();
   await expect(page.getByRole('tab', { name: '运行日志' })).toBeVisible();
-  await expect(page.getByRole('tab', { name: '智能体记录' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: '智能体记录' })).toHaveCount(0);
   await expect(page.getByRole('tab', { name: '执行过程' })).toHaveCount(0);
   await expect(page.getByRole('tab', { name: 'Sandbox' })).toBeVisible();
   await expect(page.getByRole('tab', { name: '产物' })).toHaveCount(0);
@@ -1583,6 +1583,11 @@ test('shows retained run diagnostics and an interactive sandbox terminal', async
   await page.getByRole('tab', { name: '运行日志' }).click();
   const runLogs = page.locator('[data-run-logs]');
   await expect(runLogs).toBeVisible();
+  const rawLogsButton = page
+    .getByRole('group', { name: '日志视图' })
+    .getByRole('button', { name: '原始日志', exact: true });
+  await expect(rawLogsButton).toBeVisible();
+  await rawLogsButton.click();
   await expect(runLogs).toContainText(/kimi-k2\.6|503|无可用渠道/);
   await page.getByRole('tab', { name: 'Sandbox' }).click();
   await expect(page.getByRole('tabpanel', { name: 'Sandbox' }).getByText('运行方式', { exact: true })).toBeVisible();
@@ -2259,44 +2264,25 @@ test('groups semantic runs into one execution-environment conversation', async (
     const { listRuns } = await import('/src/api/runs.ts');
     return (await listRuns({ sandboxId, limit: 200 })).length;
   }, retainedSandboxId);
+  await expect(page.getByRole('tab', { name: '智能体记录', exact: true })).toHaveCount(0);
   await page.getByRole('tab', { name: '运行日志', exact: true }).click();
   const logPanel = page.getByRole('tabpanel', { name: '运行日志' });
+  const rawLogsButton = page
+    .getByRole('group', { name: '日志视图' })
+    .getByRole('button', { name: '原始日志', exact: true });
+  await expect(rawLogsButton).toBeVisible();
+  await rawLogsButton.click();
   const logStream = logPanel.locator('[data-sandbox-log-stream]');
   await expect(logStream).toBeVisible();
-  await expect.poll(async () => logStream.locator('[data-log-section]').count(), { timeout: 10_000 }).toBe(runCount);
+  await expect
+    .poll(async () => logStream.locator('[data-log-section]').count(), { timeout: 10_000 })
+    .toBe(Math.min(runCount, 10));
   await expect(logStream.locator('[data-log-line]').first()).toBeVisible({ timeout: 10_000 });
   await expect(logStream.locator('[data-log-viewport]')).not.toContainText('正在加载日志…');
   await expect(logPanel.getByPlaceholder('筛选日志')).toBeVisible();
   await expect(logPanel.getByRole('button', { name: '下载原始日志' })).toBeVisible();
   await page.getByRole('tab', { name: '对话', exact: true }).click();
   await expect(page.locator('[data-message-role="user"]').first()).toBeVisible();
-});
-
-test('browses Codex and Claude JSONL records from the sandbox data root', async ({ page }) => {
-  test.skip(!retainedSandboxId, 'requires a retained execution environment with acceptance JSONL records');
-  await login(page);
-  await navigateInApp(page, `/sandboxes/${retainedSandboxId}`);
-  await page.getByRole('tab', { name: '智能体记录', exact: true }).click();
-
-  const records = page.locator('[data-agent-records]');
-  const selector = records.getByLabel('选择智能体记录');
-  await expect(selector).toBeEnabled();
-  await selector.selectOption({ label: 'Codex · ui-acceptance.jsonl' });
-  await expect(records.locator('[data-agent-record-events]')).toContainText('CODEX_RECORD_SEARCH_MARKER');
-  await records.getByPlaceholder('搜索智能体记录').fill('CODEX_RECORD_SEARCH_MARKER');
-  await expect(records.getByText('1 条事件', { exact: true })).toBeVisible();
-  await records.getByRole('button', { name: '原文', exact: true }).click();
-  await expect(records.locator('[data-agent-record-content]')).toContainText('CODEX_RECORD_SEARCH_MARKER');
-  const codexDownload = page.waitForEvent('download');
-  await records.getByRole('button', { name: '下载', exact: true }).click();
-  expect((await codexDownload).suggestedFilename()).toBe('ui-acceptance.jsonl');
-
-  await selector.selectOption({ label: 'Claude · ui-acceptance.jsonl' });
-  await expect(records.locator('[data-agent-record-events]')).toContainText('CLAUDE_RECORD_SEARCH_MARKER');
-  await records.getByPlaceholder('搜索智能体记录').fill('CLAUDE_RECORD_SEARCH_MARKER');
-  await expect(records.getByText('1 条事件', { exact: true })).toBeVisible();
-  await records.getByRole('button', { name: '原文', exact: true }).click();
-  await expect(records.locator('[data-agent-record-content]')).toContainText('CLAUDE_RECORD_SEARCH_MARKER');
 });
 
 test('shows recovery only for stopped execution environments', async ({ page }) => {

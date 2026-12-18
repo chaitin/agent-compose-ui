@@ -3,8 +3,9 @@
 /* eslint-disable */
 // @ts-nocheck
 
-import { ApplyProjectRequest, ApplyProjectResponse, AttachAgentRunRequest, AttachAgentRunResponse, AttachExecRequest, AttachExecResponse, BatchGetLatestSchedulerRunsRequest, BatchGetLatestSchedulerRunsResponse, BuildImageEvent, BuildImageRequest, CapabilityStatusResponse, CreateProviderRequest, CreateProviderResponse, CreateVolumeRequest, CreateVolumeResponse, CreateWorkspacePresetRequest, DeleteProviderRequest, DeleteProviderResponse, DeleteWorkspacePresetRequest, DeleteWorkspacePresetResponse, ExecRequest, ExecResponse, FollowRunLogsRequest, GenerateLLMRequest, GenerateLLMResponse, GetCapabilityCatalogRequest, GetCapabilityCatalogResponse, GetCapabilityGatewayConfigRequest, GetCapabilityGatewayConfigResponse, GetCapabilityStatusRequest, GetDashboardOverviewRequest, GetDashboardOverviewResponse, GetGlobalEnvRequest, GetGlobalEnvResponse, GetProjectRequest, GetProjectResponse, GetProviderRequest, GetProviderResponse, GetRunRequest, GetRunResponse, GetSandboxRequest, GetSandboxResponse, GetSandboxStatsRequest, GetSandboxStatsResponse, GetSchedulerRequest, GetSchedulerResponse, GetSchedulerRunRequest, GetSchedulerRunResponse, InspectCacheRequest, InspectCacheResponse, InspectImageRequest, InspectImageResponse, InspectVolumeRequest, InspectVolumeResponse, InvokeSchedulerRequest, InvokeSchedulerResponse, ListCachesRequest, ListCachesResponse, ListCapabilitySetsRequest, ListCapabilitySetsResponse, ListImagesRequest, ListImagesResponse, ListProjectSchedulerEventsRequest, ListProjectSchedulerEventsResponse, ListProjectsRequest, ListProjectsResponse, ListProvidersRequest, ListProvidersResponse, ListRunEventsRequest, ListRunEventsResponse, ListRunsRequest, ListRunsResponse, ListSandboxesRequest, ListSandboxesResponse, ListSandboxHistoryRequest, ListSandboxHistoryResponse, ListSandboxRunEventsRequest, ListSandboxRunEventsResponse, ListSchedulerEventsRequest, ListSchedulerEventsResponse, ListSchedulerRunsRequest, ListSchedulerRunsResponse, ListSchedulersRequest, ListSchedulersResponse, ListVolumesRequest, ListVolumesResponse, ListWorkspacePresetsRequest, ListWorkspacePresetsResponse, PatchProjectRequest, PruneCachesRequest, PruneCachesResponse, PruneSandboxesRequest, PruneSandboxesResponse, PruneSchedulerRunsRequest, PruneSchedulerRunsResponse, PruneVolumesRequest, PruneVolumesResponse, PullImageRequest, PullImageResponse, RemoveCacheRequest, RemoveCacheResponse, RemoveImageRequest, RemoveImageResponse, RemoveProjectRequest, RemoveProjectResponse, RemoveSandboxRequest, RemoveSandboxResponse, RemoveVolumeRequest, RemoveVolumeResponse, ResolveResourceIDRequest, ResolveResourceIDResponse, ResumeSandboxRequest, ResumeSandboxResponse, RunAgentRequest, RunAgentResponse, RunLogChunk, RunSchedulerRequest, RunSchedulerResponse, SetSchedulerEnabledRequest, SetSchedulerEnabledResponse, SetSchedulerTriggerEnabledRequest, SetSchedulerTriggerEnabledResponse, StartAgentRunRequest, StartAgentRunResponse, StartSchedulerRunRequest, StartSchedulerRunResponse, StopRunRequest, StopRunResponse, StopSandboxRequest, StopSandboxResponse, StopSchedulerRunRequest, StopSchedulerRunResponse, StreamAgentRunResponse, StreamExecResponse, StreamProjectSchedulerEventsRequest, StreamProjectSchedulerEventsResponse, StreamSchedulerRunsRequest, StreamSchedulerRunsResponse, UpdateCapabilityGatewayConfigRequest, UpdateCapabilityGatewayConfigResponse, UpdateGlobalEnvRequest, UpdateGlobalEnvResponse, UpdateProviderRequest, UpdateProviderResponse, UpdateWorkspacePresetRequest, ValidateProjectRequest, ValidateProjectResponse, WatchDashboardOverviewRequest, WatchDashboardOverviewResponse, WatchProjectRequest, WatchProjectResponse, WatchSandboxRequest, WatchSandboxResponse, WorkspacePresetResponse } from "./agentcompose_pb.js";
+import { AbandonRunCompletionRequest, AbandonRunCompletionResponse, ApplyProjectRequest, ApplyProjectResponse, AttachAgentRunRequest, AttachAgentRunResponse, AttachExecRequest, AttachExecResponse, BatchGetLatestSchedulerRunsRequest, BatchGetLatestSchedulerRunsResponse, BuildImageEvent, BuildImageRequest, CapabilityStatusResponse, ClearDefaultModelRequest, ClearDefaultModelResponse, CreateProviderRequest, CreateProviderResponse, CreateVolumeRequest, CreateVolumeResponse, CreateWorkspacePresetRequest, DeleteProviderRequest, DeleteProviderResponse, DeleteWorkspacePresetRequest, DeleteWorkspacePresetResponse, ExecRequest, ExecResponse, FollowRunLogsRequest, GenerateLLMRequest, GenerateLLMResponse, GetCapabilityCatalogRequest, GetCapabilityCatalogResponse, GetCapabilityGatewayConfigRequest, GetCapabilityGatewayConfigResponse, GetCapabilityStatusRequest, GetDashboardOverviewRequest, GetDashboardOverviewResponse, GetDefaultModelRequest, GetDefaultModelResponse, GetEngineCapabilitiesRequest, GetEngineCapabilitiesResponse, GetEventDeliveryScopeRequest, GetEventDeliveryScopeResponse, GetEventStreamCapabilitiesRequest, GetEventStreamCapabilitiesResponse, GetGlobalEnvRequest, GetGlobalEnvResponse, GetProjectRequest, GetProjectResponse, GetProviderRequest, GetProviderResponse, GetRunRequest, GetRunResponse, GetSandboxRequest, GetSandboxResponse, GetSandboxStatsRequest, GetSandboxStatsResponse, GetSchedulerRequest, GetSchedulerResponse, GetSchedulerRunRequest, GetSchedulerRunResponse, InspectCacheRequest, InspectCacheResponse, InspectImageRequest, InspectImageResponse, InspectVolumeRequest, InspectVolumeResponse, InvokeSchedulerRequest, InvokeSchedulerResponse, ListCachesRequest, ListCachesResponse, ListCapabilitySetsRequest, ListCapabilitySetsResponse, ListImagesRequest, ListImagesResponse, ListProjectSchedulerEventsRequest, ListProjectSchedulerEventsResponse, ListProjectsRequest, ListProjectsResponse, ListProvidersRequest, ListProvidersResponse, ListRunEventsRequest, ListRunEventsResponse, ListRunMessagesRequest, ListRunMessagesResponse, ListRunsRequest, ListRunsResponse, ListSandboxesRequest, ListSandboxesResponse, ListSandboxHistoryRequest, ListSandboxHistoryResponse, ListSandboxRunEventsRequest, ListSandboxRunEventsResponse, ListSchedulerEventsRequest, ListSchedulerEventsResponse, ListSchedulerRunsRequest, ListSchedulerRunsResponse, ListSchedulersRequest, ListSchedulersResponse, ListVolumesRequest, ListVolumesResponse, ListWorkspacePresetsRequest, ListWorkspacePresetsResponse, PatchProjectRequest, PruneCachesRequest, PruneCachesResponse, PruneSandboxesRequest, PruneSandboxesResponse, PruneSchedulerRunsRequest, PruneSchedulerRunsResponse, PruneVolumesRequest, PruneVolumesResponse, PullImageRequest, PullImageResponse, RemoveCacheRequest, RemoveCacheResponse, RemoveImageRequest, RemoveImageResponse, RemoveProjectRequest, RemoveProjectResponse, RemoveRunHistoryRequest, RemoveRunHistoryResponse, RemoveSandboxRequest, RemoveSandboxResponse, RemoveVolumeRequest, RemoveVolumeResponse, ResolveResourceIDRequest, ResolveResourceIDResponse, ResumeSandboxRequest, ResumeSandboxResponse, RunAgentRequest, RunAgentResponse, RunLogChunk, RunSchedulerRequest, RunSchedulerResponse, SetDefaultModelRequest, SetDefaultModelResponse, SetSchedulerEnabledRequest, SetSchedulerEnabledResponse, SetSchedulerTriggerEnabledRequest, SetSchedulerTriggerEnabledResponse, StartAgentRunRequest, StartAgentRunResponse, StartSchedulerRunRequest, StartSchedulerRunResponse, StopRunRequest, StopRunResponse, StopSandboxRequest, StopSandboxResponse, StopSchedulerRunRequest, StopSchedulerRunResponse, StreamAgentRunResponse, StreamExecResponse, StreamProjectSchedulerEventsRequest, StreamProjectSchedulerEventsResponse, StreamSchedulerRunsRequest, StreamSchedulerRunsResponse, UpdateCapabilityGatewayConfigRequest, UpdateCapabilityGatewayConfigResponse, UpdateGlobalEnvRequest, UpdateGlobalEnvResponse, UpdateProviderRequest, UpdateProviderResponse, UpdateWorkspacePresetRequest, UploadRunInputRequest, UploadRunInputResponse, ValidateProjectRequest, ValidateProjectResponse, WatchDashboardOverviewRequest, WatchDashboardOverviewResponse, WatchEventsRequest, WatchEventsResponse, WatchProjectRequest, WatchProjectResponse, WatchSandboxRequest, WatchSandboxResponse, WorkspacePresetResponse } from "./agentcompose_pb.js";
 import { MethodKind } from "@bufbuild/protobuf";
+import { DownloadSandboxWorkspaceFileRequest, DownloadSandboxWorkspaceFileResponse, ListSandboxWorkspaceRequest, ListSandboxWorkspaceResponse } from "./sandbox_workspace_pb.js";
 
 /**
  * @generated from service agentcompose.v2.ProjectService
@@ -94,6 +95,8 @@ export const ProjectService = {
       kind: MethodKind.Unary,
     },
     /**
+     * Deprecated: use ListProjectSchedulerEvents with agent_name.
+     *
      * @generated from rpc agentcompose.v2.ProjectService.ListSchedulerEvents
      */
     listSchedulerEvents: {
@@ -201,6 +204,17 @@ export const ProjectService = {
       name: "PruneSchedulerRuns",
       I: PruneSchedulerRunsRequest,
       O: PruneSchedulerRunsResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * 精确删除终态执行历史；材料清理失败时保留记录，使用同一身份重试。
+     *
+     * @generated from rpc agentcompose.v2.ProjectService.RemoveRunHistory
+     */
+    removeRunHistory: {
+      name: "RemoveRunHistory",
+      I: RemoveRunHistoryRequest,
+      O: RemoveRunHistoryResponse,
       kind: MethodKind.Unary,
     },
     /**
@@ -334,6 +348,24 @@ export const RunService = {
       kind: MethodKind.Unary,
     },
     /**
+     * Finalizes a run whose staged sandbox cleanup has not converged, so an
+     * operator can end a run that the bounded retry loop cannot finish. The run
+     * reaches the terminal state its first completion writer selected and keeps
+     * the cleanup failure recorded: the sandbox runtime may still exist, because
+     * this call gives up on removing it rather than removing it.
+     *
+     * @generated from rpc agentcompose.v2.RunService.AbandonRunCompletion
+     */
+    abandonRunCompletion: {
+      name: "AbandonRunCompletion",
+      I: AbandonRunCompletionRequest,
+      O: AbandonRunCompletionResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Deprecated: use ListRunMessages for the conversation, GetRun for the
+     * outcome and FollowRunLogs for what happened in between.
+     *
      * @generated from rpc agentcompose.v2.RunService.ListRunEvents
      */
     listRunEvents: {
@@ -343,6 +375,8 @@ export const RunService = {
       kind: MethodKind.Unary,
     },
     /**
+     * Deprecated: use ListRunMessages with sandbox_id.
+     *
      * @generated from rpc agentcompose.v2.RunService.ListSandboxRunEvents
      */
     listSandboxRunEvents: {
@@ -350,6 +384,40 @@ export const RunService = {
       I: ListSandboxRunEventsRequest,
       O: ListSandboxRunEventsResponse,
       kind: MethodKind.Unary,
+    },
+    /**
+     * Lists the conversation of Agent Runs: what the user sent and the agent's
+     * final reply for each turn. Exactly one of run_id and sandbox_id selects
+     * the runs. A sandbox lists its runs ordered by run creation time and ID,
+     * then by message sequence within each run. The complete history, including
+     * what happened between messages, is
+     * its log (FollowRunLogs); log_seq points each message at its entry there.
+     *
+     * @generated from rpc agentcompose.v2.RunService.ListRunMessages
+     */
+    listRunMessages: {
+      name: "ListRunMessages",
+      I: ListRunMessagesRequest,
+      O: ListRunMessagesResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Stages one file for a later AgentInputFile.upload reference in the same
+     * project. The first frame must be info and may appear exactly once; chunk
+     * frames follow in order. A response means the bytes were verified and stored.
+     * Any error leaves nothing referenceable, so the call is safe to retry. The
+     * same content in the same project is stored once: when it already exists the
+     * server responds immediately with deduplicated set and the client may stop
+     * sending chunks. A staged file expires unless a run references it; a run that
+     * references an expired upload is rejected before it is created.
+     *
+     * @generated from rpc agentcompose.v2.RunService.UploadRunInput
+     */
+    uploadRunInput: {
+      name: "UploadRunInput",
+      I: UploadRunInputRequest,
+      O: UploadRunInputResponse,
+      kind: MethodKind.ClientStreaming,
     },
   }
 } as const;
@@ -626,6 +694,12 @@ export const SandboxService = {
       kind: MethodKind.Unary,
     },
     /**
+     * Deprecated: frozen compatibility view of stored notebook cells and
+     * sandbox lifecycle events only. No Agent Runs or scheduler cells are rebuilt.
+     * Use ListRuns and ListRunMessages for Agent Runs; locate scheduler cells
+     * with ListProjectSchedulerEvents(sandbox_id), then read FollowRunLogs.
+     * Sandbox lifecycle history remains here until a replacement is available.
+     *
      * @generated from rpc agentcompose.v2.SandboxService.ListSandboxHistory
      */
     listSandboxHistory: {
@@ -641,6 +715,33 @@ export const SandboxService = {
       name: "WatchSandbox",
       I: WatchSandboxRequest,
       O: WatchSandboxResponse,
+      kind: MethodKind.ServerStreaming,
+    },
+    /**
+     * Lists one directory below the sandbox workspace root. The call is
+     * read-only, does not start a stopped runtime, and never returns host
+     * paths. A directory is counted while only the requested page is retained
+     * in memory. Drivers without a shared filesystem, mounted workspaces, and
+     * unknown workspace types return UNIMPLEMENTED.
+     *
+     * @generated from rpc agentcompose.v2.SandboxService.ListSandboxWorkspace
+     */
+    listSandboxWorkspace: {
+      name: "ListSandboxWorkspace",
+      I: ListSandboxWorkspaceRequest,
+      O: ListSandboxWorkspaceResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Streams one regular file below the sandbox workspace root. The first
+     * response frame carries the file metadata; later frames carry content.
+     *
+     * @generated from rpc agentcompose.v2.SandboxService.DownloadSandboxWorkspaceFile
+     */
+    downloadSandboxWorkspaceFile: {
+      name: "DownloadSandboxWorkspaceFile",
+      I: DownloadSandboxWorkspaceFileRequest,
+      O: DownloadSandboxWorkspaceFileResponse,
       kind: MethodKind.ServerStreaming,
     },
   }
@@ -713,6 +814,18 @@ export const SettingsService = {
       name: "UpdateCapabilityGatewayConfig",
       I: UpdateCapabilityGatewayConfigRequest,
       O: UpdateCapabilityGatewayConfigResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Reports the event delivery scope in effect on this daemon. The operator
+     * sets it with EVENT_DELIVERY_SCOPE; Project content cannot change it.
+     *
+     * @generated from rpc agentcompose.v2.SettingsService.GetEventDeliveryScope
+     */
+    getEventDeliveryScope: {
+      name: "GetEventDeliveryScope",
+      I: GetEventDeliveryScopeRequest,
+      O: GetEventDeliveryScopeResponse,
       kind: MethodKind.Unary,
     },
     /**
@@ -844,6 +957,35 @@ export const LLMService = {
       kind: MethodKind.Unary,
     },
     /**
+     * The default model for runs that declare none.
+     *
+     * @generated from rpc agentcompose.v2.LLMService.GetDefaultModel
+     */
+    getDefaultModel: {
+      name: "GetDefaultModel",
+      I: GetDefaultModelRequest,
+      O: GetDefaultModelResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * @generated from rpc agentcompose.v2.LLMService.SetDefaultModel
+     */
+    setDefaultModel: {
+      name: "SetDefaultModel",
+      I: SetDefaultModelRequest,
+      O: SetDefaultModelResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * @generated from rpc agentcompose.v2.LLMService.ClearDefaultModel
+     */
+    clearDefaultModel: {
+      name: "ClearDefaultModel",
+      I: ClearDefaultModelRequest,
+      O: ClearDefaultModelResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
      * @generated from rpc agentcompose.v2.LLMService.Generate
      */
     generate: {
@@ -869,6 +1011,70 @@ export const ResourceService = {
       I: ResolveResourceIDRequest,
       O: ResolveResourceIDResponse,
       kind: MethodKind.Unary,
+    },
+  }
+} as const;
+
+/**
+ * EngineService reports what this engine can enforce, and by what mechanism.
+ *
+ * It answers a different question than CapabilityService, which is the
+ * capability-gateway capset/catalog surface. EngineService reports the engine's
+ * own isolation and runtime capability matrix. It is read-only: the RPC never
+ * changes driver behavior and never probes a driver. Driver capabilities are
+ * captured once at daemon startup and frozen into the response.
+ *
+ * @generated from service agentcompose.v2.EngineService
+ */
+export const EngineService = {
+  typeName: "agentcompose.v2.EngineService",
+  methods: {
+    /**
+     * @generated from rpc agentcompose.v2.EngineService.GetCapabilities
+     */
+    getCapabilities: {
+      name: "GetCapabilities",
+      I: GetEngineCapabilitiesRequest,
+      O: GetEngineCapabilitiesResponse,
+      kind: MethodKind.Unary,
+    },
+  }
+} as const;
+
+/**
+ * EventService is the daemon's opt-in observation-event subscription surface.
+ * It is disabled unless EVENT_STREAM_ENABLED is set; the first WatchEvents
+ * subscription activates the in-process broker.
+ *
+ * @generated from service agentcompose.v2.EventService
+ */
+export const EventService = {
+  typeName: "agentcompose.v2.EventService",
+  methods: {
+    /**
+     * Capabilities reports whether the feature is enabled and the limits the
+     * daemon applies to WatchEvents.
+     *
+     * @generated from rpc agentcompose.v2.EventService.GetEventStreamCapabilities
+     */
+    getEventStreamCapabilities: {
+      name: "GetEventStreamCapabilities",
+      I: GetEventStreamCapabilitiesRequest,
+      O: GetEventStreamCapabilitiesResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * WatchEvents streams daemon observation events. The daemon pushes events
+     * on this connection; the client does not poll. Log events require
+     * include_logs=true.
+     *
+     * @generated from rpc agentcompose.v2.EventService.WatchEvents
+     */
+    watchEvents: {
+      name: "WatchEvents",
+      I: WatchEventsRequest,
+      O: WatchEventsResponse,
+      kind: MethodKind.ServerStreaming,
     },
   }
 } as const;

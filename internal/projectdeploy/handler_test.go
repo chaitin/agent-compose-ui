@@ -574,6 +574,93 @@ func TestProjectVariablePreviewOnlyReplacesVariables(t *testing.T) {
 	}
 }
 
+func TestPreviewPreservesAndClearsNamelessFileWorkspace(t *testing.T) {
+	var patchedAgents []map[string]any
+	backend := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		switch r.URL.Path {
+		case "/agentcompose.v2.ProjectService/GetProject":
+			fixture := projectFixture(false)
+			worker := objectValue(arrayValue(objectValue(objectValue(fixture["project"])["spec"])["agents"])[0])
+			worker["workspace"] = map[string]any{
+				"provider": "file",
+				"path":     "/srv/demo/workspace",
+				"mode":     "WORKSPACE_MODE_MOUNT",
+				"readOnly": true,
+			}
+			writeJSON(w, http.StatusOK, fixture)
+		case "/agentcompose.v2.ProjectService/PatchProject":
+			worker := objectValue(arrayValue(objectValue(body["spec"])["agents"])[0])
+			patchedAgents = append(patchedAgents, worker)
+			writeJSON(w, http.StatusOK, map[string]any{
+				"revision": map[string]any{"projectId": "project-1", "specHash": "sha256:workspace-next"},
+				"changes":  []any{}, "issues": []any{}, "applied": false,
+			})
+		default:
+			t.Fatalf("unexpected backend path %s", r.URL.Path)
+		}
+	}))
+	defer backend.Close()
+
+	handler := New(mustURL(t, backend.URL))
+
+	preserveResp := performJSON(t, handler, http.MethodPost, "/api/ui/v1/project-deployment-previews", map[string]any{
+		"kind": "update_agent", "projectId": "project-1", "baseSpecHash": "sha256:base", "agentName": "worker",
+		"agent": map[string]any{
+			"provider": "codex", "model": "old-model", "displayName": "Worker", "enabled": true,
+			"env": []any{map[string]any{"name": "EXAMPLE_TIMEOUT_MS", "value": "120000", "secret": false}},
+			"workspace": map[string]any{
+				"provider": "file",
+				"path":     "/srv/demo/workspace",
+				"mode":     "WORKSPACE_MODE_MOUNT",
+				"readOnly": true,
+			},
+		},
+	}, "local:admin")
+	if preserveResp.Code != http.StatusCreated {
+		t.Fatalf("preserve preview = %d: %s", preserveResp.Code, preserveResp.Body.String())
+	}
+
+	clearOmittedResp := performJSON(t, handler, http.MethodPost, "/api/ui/v1/project-deployment-previews", map[string]any{
+		"kind": "update_agent", "projectId": "project-1", "baseSpecHash": "sha256:base", "agentName": "worker",
+		"agent": map[string]any{
+			"provider": "codex", "model": "old-model", "displayName": "Worker", "enabled": true,
+		},
+	}, "local:admin")
+	if clearOmittedResp.Code != http.StatusCreated {
+		t.Fatalf("clear omitted preview = %d: %s", clearOmittedResp.Code, clearOmittedResp.Body.String())
+	}
+
+	clearEmptyResp := performJSON(t, handler, http.MethodPost, "/api/ui/v1/project-deployment-previews", map[string]any{
+		"kind": "update_agent", "projectId": "project-1", "baseSpecHash": "sha256:base", "agentName": "worker",
+		"agent": map[string]any{
+			"provider": "codex", "model": "old-model", "displayName": "Worker", "enabled": true,
+			"workspace": map[string]any{},
+		},
+	}, "local:admin")
+	if clearEmptyResp.Code != http.StatusCreated {
+		t.Fatalf("clear empty preview = %d: %s", clearEmptyResp.Code, clearEmptyResp.Body.String())
+	}
+
+	if len(patchedAgents) != 3 {
+		t.Fatalf("patchedAgents len = %d", len(patchedAgents))
+	}
+	preserved := objectValue(patchedAgents[0]["workspace"])
+	if stringValue(preserved["provider"]) != "file" ||
+		stringValue(preserved["path"]) != "/srv/demo/workspace" ||
+		stringValue(preserved["mode"]) != "WORKSPACE_MODE_MOUNT" ||
+		!boolValue(preserved["readOnly"]) {
+		t.Fatalf("preserved workspace = %#v", preserved)
+	}
+	if _, exists := patchedAgents[1]["workspace"]; exists {
+		t.Fatalf("omitted workspace should be deleted, got %#v", patchedAgents[1]["workspace"])
+	}
+	if _, exists := patchedAgents[2]["workspace"]; exists {
+		t.Fatalf("empty workspace should be deleted, got %#v", patchedAgents[2]["workspace"])
+	}
+}
+
 func TestPreviewDisablesUnchangedProject(t *testing.T) {
 	backend := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {

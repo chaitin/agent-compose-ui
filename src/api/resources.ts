@@ -12,7 +12,7 @@ import {
 } from '../gen/agentcompose/v2/agentcompose_pb.js';
 import { cacheClient, imageClient, projectClient, resourceClient } from './client';
 import { patchProjectSpecUpdate, projectSpecForUpdate } from './project-spec';
-import { nextPageOffset, projectById } from './project-ref';
+import { listProjectsWithSpecs, projectById } from './project-ref';
 
 export type ImagePage = {
   images: Image[];
@@ -107,8 +107,8 @@ export async function listSpecResources(kind: 'mcp' | 'skills'): Promise<SpecRes
 }
 
 export async function listSpecResourcesAndTargets(kind: 'mcp' | 'skills'): Promise<{
-	items: SpecResource[];
-	targets: SpecResourceTarget[];
+  items: SpecResource[];
+  targets: SpecResourceTarget[];
 }> {
   const projects = await listProjectsWithSpecs();
   const result: SpecResource[] = [];
@@ -231,18 +231,6 @@ function requireResourceName(name: string): void {
 
 function resourceTargetKey(projectId: string, agentName: string): string {
   return `${projectId}:${agentName}`;
-}
-
-async function listProjectsWithSpecs(): Promise<Project[]> {
-  const projects: Project[] = [];
-  let offset = 0;
-  for (;;) {
-    const page = await projectClient.listProjects({ limit: 200, offset });
-    for (const summary of page.projects) projects.push(await getProjectWithSpec(summary.projectId));
-    const next = nextPageOffset(offset, page.projects.length, page.total);
-    if (next === undefined) return projects;
-    offset = next;
-  }
 }
 
 async function getProjectWithSpec(projectId: string): Promise<Project> {

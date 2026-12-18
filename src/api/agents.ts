@@ -9,10 +9,9 @@ import {
   type ProjectAgent,
 } from '../gen/agentcompose/v2/agentcompose_pb.js';
 import { timestampToISOString as timestampString } from '../model/timestamps';
-import { projectClient } from './client';
 import { listWorkspacePresets, type WorkspacePreset } from './config';
 import { apiFetchJson } from './http';
-import { nextPageOffset, projectById } from './project-ref';
+import { listProjectsWithSpecs } from './project-ref';
 
 export type AgentWorkFiles = {
   source: 'empty' | 'file' | 'git';
@@ -77,12 +76,9 @@ export async function listProjectAgentContext(): Promise<{
 }
 
 export async function listAgentDefinitions(query = ''): Promise<AgentDefinition[]> {
-  const [projects, presets] = await Promise.all([listProjects(), listWorkspacePresets()]);
+  const [loaded, presets] = await Promise.all([listProjectsWithSpecs(), listWorkspacePresets()]);
   const result: AgentDefinition[] = [];
-  for (const summary of projects) {
-    const response = await projectClient.getProject({ project: projectById(summary.projectId), includeSpec: true });
-    const project = response.project;
-    if (!project) continue;
+  for (const project of loaded) {
     for (const agent of project.agents) {
       const spec = project.spec?.agents.find((value) => value.name === agent.agentName);
       const mapped = agentFromV2(project, agent, spec, presets);
@@ -93,19 +89,6 @@ export async function listAgentDefinitions(query = ''): Promise<AgentDefinition[
         result.push(mapped);
       }
     }
-  }
-  return result;
-}
-
-async function listProjects() {
-  const result = [];
-  let offset = 0;
-  for (;;) {
-    const response = await projectClient.listProjects({ limit: 200, offset });
-    result.push(...response.projects);
-    const next = nextPageOffset(offset, response.projects.length, response.total);
-    if (next === undefined) break;
-    offset = next;
   }
   return result;
 }

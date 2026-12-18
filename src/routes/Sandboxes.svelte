@@ -1,19 +1,23 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { subscribeLiveRefresh, type LiveNotice } from '$lib/live-events.svelte';
   import { SvelteURLSearchParams } from 'svelte/reactivity';
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import ExternalLink from '@lucide/svelte/icons/external-link';
   import Search from '@lucide/svelte/icons/search';
   import EmptyState from '$lib/components/empty-state.svelte';
+  import LiveStatusPill from '$lib/components/live-status-pill.svelte';
   import CopyableText from '$lib/components/copyable-text.svelte';
   import StatusBadge from '$lib/components/status-badge.svelte';
   import { Button } from '$lib/components/ui/button';
   import { navigate, router } from '$lib/router.svelte';
   import { t } from '$lib/i18n.svelte';
+  import { mapConcurrent } from '../api/concurrency';
   import { listAllSandboxContexts, listSandboxContexts, type SandboxContext } from '../api/sessions';
   import { listRunsPage } from '../api/runs';
-  import { listProjectSummaries, listProjectViews } from '../api/projects';
+  import { listProjectAgentContext } from '../api/agents';
+  import { listProjectSummaries } from '../api/projects';
   import { resolveResource } from '../api/resources';
   import { listSandboxActivity } from '../api/tasks';
   import { ResourceKind, type RunSummary } from '../gen/agentcompose/v2/agentcompose_pb.js';
@@ -78,10 +82,69 @@
   const executing = $derived(executionsPending ? pinned : pinned.filter((item) => executionOf(item.id)?.running));
   const idle = $derived(executionsPending ? [] : pinned.filter((item) => !executionOf(item.id)?.running));
 
+  /** 实时通知攒一会儿再刷新：一次执行会连着发 sandbox、运行、自动化好几条通知。 */
+  const LIVE_REFRESH_DEBOUNCE_MS = 1_500;
+  /** 通知里提到的 sandbox；为 null 时表示可能漏了通知，整页都要重查。 */
+  let changedSandboxIds: Record<string, true> | null = {};
+  /** 每次主动加载（切换筛选、翻页、手动刷新）递增，避免在途的实时刷新写回旧条件的结果。 */
+  let pageVersion = 0;
+  /** 离开页面后，还在路上的实时刷新不再写状态（applyPage 会改地址栏）。 */
+  let disposed = false;
+
+  let projectAgentsLoaded = false;
+
   onMount(() => {
     void start();
-    void loadProjectAgents();
+    if (agentName) void loadProjectAgents();
+    const stopLive = subscribeLiveRefresh({
+      match: noteChange,
+      onResync: () => {
+        changedSandboxIds = null;
+      },
+      refresh: refreshLive,
+      isBusy: () => loading || refreshing,
+      debounceMs: LIVE_REFRESH_DEBOUNCE_MS,
+    });
+    return () => {
+      disposed = true;
+      stopLive();
+    };
   });
+
+  /** 记下通知里变了的 sandbox；与当前项目无关或没有 sandbox 的通知不影响这个列表。 */
+  function noteChange(notice: LiveNotice): boolean {
+    if (notice.type === 'scheduler.updated') return false;
+    if (projectId && notice.project_id && notice.project_id !== projectId) return false;
+    const ids = notice.sandbox_ids ?? [];
+    if (!ids.length) return false;
+    if (changedSandboxIds) for (const id of ids) changedSandboxIds[id] = true;
+    return true;
+  }
+
+  /**
+   * 按通知刷新：重取这一页（加入或离开列表的 sandbox），再重查变了的 sandbox 的执行情况。
+   * 不清空已有的统计，免得整页闪成「加载中」。
+   */
+  async function refreshLive(): Promise<void> {
+    if (disposed) return;
+    const version = pageVersion;
+    const changed = changedSandboxIds;
+    changedSandboxIds = {};
+    try {
+      const response = await loadPage(!status && offset === 0);
+      if (disposed || version !== pageVersion) return;
+      applyPage(response);
+      const visible = [...response.running, ...response.sessions];
+      const stale = changed ? visible.filter((item) => Boolean(changed[item.id])) : visible;
+      const staleIds = new Set(stale.map((item) => item.id));
+      const unloaded = visible.filter((item) => !staleIds.has(item.id));
+      if (unloaded.length) await fetchActivity(unloaded, false, version);
+      if (disposed || version !== pageVersion) return;
+      if (stale.length) await fetchActivity(stale, true, version);
+    } catch {
+      // 实时刷新失败不打断浏览；下一条通知或手动刷新再试。
+    }
+  }
 
   /** 地址栏没有指定项目时，要先知道第一个项目是谁才能查列表。 */
   async function start(): Promise<void> {
@@ -103,15 +166,22 @@
   }
 
   async function loadProjectAgents(): Promise<void> {
+    if (projectAgentsLoaded) return;
+    projectAgentsLoaded = true;
     try {
-      projectAgents = (await listProjectViews())
-        .map((project) => ({
-          projectId: project.projectId,
-          projectName: project.name,
-          agents: project.agents.map((agent) => agent.agentName),
-        }))
-        .filter((group) => group.agents.length);
+      const context = await listProjectAgentContext();
+      const grouped: Record<string, { projectId: string; projectName: string; agents: string[] }> = {};
+      for (const agent of context.agents) {
+        let group = grouped[agent.projectId];
+        if (!group) {
+          group = { projectId: agent.projectId, projectName: agent.projectName, agents: [] };
+          grouped[agent.projectId] = group;
+        }
+        if (!group.agents.includes(agent.agentName)) group.agents.push(agent.agentName);
+      }
+      projectAgents = Object.values(grouped).filter((group) => group.agents.length);
     } catch {
+      projectAgentsLoaded = false;
       projectAgents = [];
     }
   }
@@ -140,66 +210,106 @@
   }
 
   async function load(background = false): Promise<void> {
+    const version = ++pageVersion;
     if (background) refreshing = true;
     else loading = true;
     error = '';
     try {
       const response = await loadPage(!status && offset === 0);
+      if (version !== pageVersion) return;
       const running = response.running;
-      sandboxes = response.sessions;
-      runningSandboxes = running;
-      total = response.totalCount;
-      agentScanTruncated = response.truncated;
-      now = Date.now();
-      syncURL();
+      applyPage(response);
       // 手动刷新时重新统计；翻页时沿用已经查过的 sandbox。
       if (background) {
         runStats = {};
         automationRuns = {};
         tasks = {};
       }
-      void loadActivity([...running, ...response.sessions]);
+      void fetchActivity([...running, ...response.sessions], false, version);
     } catch (cause) {
-      error = cause instanceof Error ? cause.message : t('请求失败');
+      if (version === pageVersion) error = cause instanceof Error ? cause.message : t('请求失败');
     } finally {
-      loading = false;
-      refreshing = false;
+      if (version === pageVersion) {
+        loading = false;
+        refreshing = false;
+      }
     }
+  }
+
+  function applyPage(response: Awaited<ReturnType<typeof loadPage>>): void {
+    sandboxes = response.sessions;
+    runningSandboxes = response.running;
+    total = response.totalCount;
+    agentScanTruncated = response.truncated;
+    now = Date.now();
+    syncURL();
   }
 
   /** 后端没有批量接口，只能每个 sandbox 查一次；限制并发，避免一页 50 个请求同时打到 daemon。 */
   const RUN_STATS_CONCURRENCY = 4;
 
   /** 先一次查回自动化执行和任务；只有没有自动化执行的 sandbox 才逐个查智能体运行。 */
-  async function loadActivity(items: SandboxContext[]): Promise<void> {
-    const unknown = items.filter((item) => !(item.id in automationRuns));
-    if (unknown.length) {
+  async function fetchActivity(items: SandboxContext[], reload: boolean, version: number): Promise<void> {
+    const targets = reload ? items : items.filter((item) => !(item.id in automationRuns));
+    if (targets.length) {
       const found = await listSandboxActivity(
-        unknown.map((item) => ({ sandboxId: item.id, projectId: item.projectId })),
+        targets.map((item) => ({ sandboxId: item.id, projectId: item.projectId })),
       ).catch(() => null);
-      tasks = { ...tasks, ...Object.fromEntries(unknown.map((item) => [item.id, found?.tasks.get(item.id) ?? null])) };
-      automationRuns = {
-        ...automationRuns,
-        ...Object.fromEntries(unknown.map((item) => [item.id, found?.executions.get(item.id) ?? null])),
-      };
+      if (disposed || version !== pageVersion) return;
+      if (found || !reload) {
+        tasks = {
+          ...tasks,
+          ...Object.fromEntries(targets.map((item) => [item.id, found?.tasks.get(item.id) ?? null])),
+        };
+        automationRuns = {
+          ...automationRuns,
+          ...Object.fromEntries(targets.map((item) => [item.id, found?.executions.get(item.id) ?? null])),
+        };
+      }
     }
-    await loadRunStats(items.filter((item) => !automationRuns[item.id]));
+    await loadRunStats(
+      items.filter((item) => !automationRuns[item.id]),
+      reload,
+      version,
+    );
   }
 
-  async function loadRunStats(items: SandboxContext[]): Promise<void> {
-    const queue = items.filter((item) => !runStats[item.id]);
-    const worker = async (): Promise<void> => {
-      for (let item = queue.shift(); item; item = queue.shift()) {
+  async function loadRunStats(items: SandboxContext[], reload: boolean, version: number): Promise<void> {
+    const queue = reload ? items : items.filter((item) => !runStats[item.id]);
+    if (!queue.length) return;
+    let pending: Record<string, { total: number; latest: RunSummary | undefined }> = {};
+    let flushTimer = 0;
+    const flush = () => {
+      window.clearTimeout(flushTimer);
+      flushTimer = 0;
+      if (disposed || version !== pageVersion || !Object.keys(pending).length) {
+        pending = {};
+        return;
+      }
+      runStats = { ...runStats, ...pending };
+      pending = {};
+    };
+    const scheduleFlush = () => {
+      if (flushTimer) return;
+      flushTimer = window.setTimeout(flush, 100);
+    };
+    try {
+      await mapConcurrent(queue, RUN_STATS_CONCURRENCY, async (item) => {
+        if (disposed || version !== pageVersion) return;
         const id = item.id;
         try {
           const page = await listRunsPage({ sandboxId: id, limit: 1 });
-          runStats = { ...runStats, [id]: { total: page.total, latest: page.runs[0] } };
+          if (disposed || version !== pageVersion) return;
+          pending[id] = { total: page.total, latest: page.runs[0] };
         } catch {
-          runStats = { ...runStats, [id]: { total: 0, latest: undefined } };
+          if (disposed || version !== pageVersion) return;
+          pending[id] = { total: 0, latest: undefined };
         }
-      }
-    };
-    await Promise.all(Array.from({ length: RUN_STATS_CONCURRENCY }, worker));
+        scheduleFlush();
+      });
+    } finally {
+      flush();
+    }
   }
 
   function selectProject(): void {
@@ -384,6 +494,8 @@
       value={agentName ? agentValue(projectId, agentName) : ''}
       aria-label={t('按智能体筛选')}
       class="{control} w-48"
+      onfocus={() => void loadProjectAgents()}
+      onpointerdown={() => void loadProjectAgents()}
       onchange={(event) => selectAgent(event.currentTarget.value)}
     >
       <option value="">{t('全部智能体')}</option>
@@ -414,6 +526,7 @@
     </form>
     <div class="ml-auto flex items-center gap-1.5 text-[11px] text-faint">
       {#if agentScanTruncated}<span>{t('Sandbox 太多，只在最近的一部分里筛选了智能体')}</span>{/if}
+      <LiveStatusPill />
       <span class="tabular-nums"
         >{total ? `${offset + 1}–${offset + sandboxes.length} / ${total}` : t('共 {total} 个', { total })}</span
       >

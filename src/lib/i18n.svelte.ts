@@ -3,6 +3,23 @@ export type Locale = 'zh-CN' | 'en-US';
 const STORAGE_KEY = 'ac.locale';
 
 const english: Record<string, string> = {
+  推理: 'Reasoning',
+  活动加载失败: 'Failed to load activity',
+  '推理已达记录上限，之后的推理不再记录': 'Reasoning reached its log budget; later reasoning is not recorded',
+  这里有一段日志缺失: 'Part of the log is missing here',
+  轮次: 'Turns',
+  费用: 'Cost',
+  日志有缺失: 'Log incomplete',
+  '显示更早的 {count} 条活动': 'Show {count} earlier activities',
+  实时更新: 'Live',
+  定时刷新: 'Polling',
+  '正在加载页面…': 'Loading page…',
+  日志视图: 'Log view',
+  结构化: 'Structured',
+  步骤: 'Step',
+  时间轴: 'Timeline',
+  '总耗时 {duration}': 'Total {duration}',
+  '加载更早的 {count} 次运行': 'Load {count} earlier runs',
   在做什么: 'Working on',
   'Sandbox 太多，只在最近的一部分里筛选了智能体':
     'Too many sandboxes; the agent filter covers only the most recent ones',

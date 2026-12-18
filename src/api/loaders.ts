@@ -395,16 +395,38 @@ export async function getAutomationRun(loaderId: string, runId: string): Promise
   return runFromScheduler(response.run);
 }
 
+const SCHEDULER_RUN_PROBE_CONCURRENCY = 4;
+
 export async function getAutomationRunById(runId: string): Promise<AutomationRun> {
   const projectIds = [...new Set((await listAllSchedulers()).map((item) => item.projectId))];
-  for (const projectId of projectIds) {
-    try {
-      const response = await projectClient.getSchedulerRun({ project: projectById(projectId), runId });
-      if (response.run) return runFromScheduler(response.run);
-    } catch {
-      // Scheduler run IDs are global, but GetSchedulerRun requires its project.
-    }
-  }
+  if (!projectIds.length) throw new Error('调度运行不存在');
+  const controller = new AbortController();
+  let found: AutomationRun | undefined;
+  let cursor = 0;
+  const workers = Math.min(SCHEDULER_RUN_PROBE_CONCURRENCY, projectIds.length);
+  await Promise.all(
+    Array.from({ length: workers }, async () => {
+      for (;;) {
+        if (found) return;
+        const index = cursor++;
+        if (index >= projectIds.length) return;
+        try {
+          const response = await projectClient.getSchedulerRun(
+            { project: projectById(projectIds[index]), runId },
+            { signal: controller.signal },
+          );
+          if (response.run && !found) {
+            found = runFromScheduler(response.run);
+            controller.abort();
+            return;
+          }
+        } catch {
+          // Scheduler run IDs are global, but GetSchedulerRun requires its project.
+        }
+      }
+    }),
+  );
+  if (found) return found;
   throw new Error('调度运行不存在');
 }
 
@@ -470,7 +492,7 @@ export async function stopAutomationRun(
 export async function listAutomationEvents(loaderId: string, limit = 50): Promise<AutomationEvent[]> {
   const found = await findScheduler(loaderId);
   if (!found) return [];
-  const response = await projectClient.listSchedulerEvents({
+  const response = await projectClient.listProjectSchedulerEvents({
     project: projectById(found.projectId),
     agentName: found.agentName,
     limit,

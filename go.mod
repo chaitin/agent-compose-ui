@@ -3,6 +3,8 @@ module agent-compose-ui
 go 1.26.2
 
 require (
+	connectrpc.com/connect v1.21.1
+	github.com/chaitin/agent-compose/proto v0.1.29
 	github.com/labstack/echo/v4 v4.15.1
 	github.com/samber/do/v2 v2.0.0
 	golang.org/x/net v0.48.0
@@ -27,6 +29,7 @@ require (
 	golang.org/x/sys v0.39.0 // indirect
 	golang.org/x/text v0.32.0 // indirect
 	golang.org/x/time v0.14.0 // indirect
+	google.golang.org/protobuf v1.36.12 // indirect
 	modernc.org/libc v1.65.7 // indirect
 	modernc.org/mathutil v1.7.1 // indirect
 	modernc.org/memory v1.11.0 // indirect

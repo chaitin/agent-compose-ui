@@ -5,24 +5,31 @@
   import RunTable from '$lib/components/runs/run-table.svelte';
   import RunInspector from '$lib/components/runs/run-inspector.svelte';
   import EmptyState from '$lib/components/empty-state.svelte';
+  import LiveStatusPill from '$lib/components/live-status-pill.svelte';
   import { navigate, router } from '$lib/router.svelte';
   import { t } from '$lib/i18n.svelte';
-  import { getRun, listRunActors, listRunEventsTail, listRunsPage, stopRun, type RunActor } from '../api/runs';
+  import { getRun, listRunActors, listRunsPage, stopRun, type RunActor } from '../api/runs';
+  import { activitiesWithOutcome, RunActivityFeed } from '$lib/run-activity-feed.svelte';
+  import { liveEvents, subscribeLiveRefresh } from '$lib/live-events.svelte';
   import { RunStatus, type RunDetail, type RunSummary } from '../gen/agentcompose/v2/agentcompose_pb.js';
   import {
     groupRunsByDay,
-    runActivities,
+    isActiveRunStatus,
     runFilterFor,
     runListQueryFromSearch,
     runListQueryToSearch,
     RUN_STATUS_FILTERS,
-    type RunActivity,
     type RunListQuery,
     type RunStatusFilter,
   } from '../model/run-list';
 
   const PAGE_SIZE = 50;
   const REFRESH_MS = 15_000;
+  /** 收到实时通知时只按通知刷新，定时刷新退成兜底。 */
+  const LIVE_REFRESH_MS = 60_000;
+  const NOTICE_DEBOUNCE_MS = 400;
+  /** 通知说明运行状态变了，计数也跟着变：按通知刷新时计数最多每 20 秒重算一次，减少 5 次 COUNT 压力。 */
+  const LIVE_COUNTS_REFRESH_MS = 20_000;
   /** 状态计数是 5 次 COUNT，比列表贵得多：只在打开和切换筛选时算，自动刷新时最多每分钟一次。 */
   const COUNTS_REFRESH_MS = 60_000;
   /** J/K 快速翻行时，停下来才加载检查器，翻过去的行不发请求。 */
@@ -41,7 +48,9 @@
 
   let selectedId = $state('');
   let detail = $state<RunDetail | null>(null);
-  let activities = $state<RunActivity[]>([]);
+  // 选中运行的最后几条活动：读结构化运行日志，运行中保持跟随，不随定时刷新重取。
+  let activityFeed = $state<RunActivityFeed | null>(null);
+  let activityStatus: RunStatus | undefined;
   let history = $state<RunSummary[]>([]);
   let inspectorLoading = $state(false);
   let wide = $state(true);
@@ -49,6 +58,7 @@
   let listVersion = 0;
   let inspectorVersion = 0;
   let countsAt = 0;
+  let refreshedAt = 0;
   let inspectorTimer = 0;
   /** 已经「加载更多」时不再整页替换列表，只探测是否有更新的运行。 */
   let newerAvailable = $state(false);
@@ -86,10 +96,20 @@
     syncWide();
     media.addEventListener('change', syncWide);
     void load();
-    const timer = window.setInterval(() => void refresh(), REFRESH_MS);
+    const timer = window.setInterval(() => {
+      if (!liveEvents.available || Date.now() - refreshedAt >= LIVE_REFRESH_MS) void refresh();
+    }, REFRESH_MS);
+    const stopLive = subscribeLiveRefresh({
+      match: (notice) => notice.type === 'run.status',
+      refresh: () => refresh(LIVE_COUNTS_REFRESH_MS),
+      isBusy: () => loading || loadingMore,
+      debounceMs: NOTICE_DEBOUNCE_MS,
+    });
     return () => {
+      stopLive();
       window.clearInterval(timer);
       window.clearTimeout(inspectorTimer);
+      activityFeed?.stop();
       media.removeEventListener('change', syncWide);
     };
   });
@@ -103,9 +123,13 @@
       .catch(() => (actorsRequested = false));
   }
 
-  async function fetchCounts(target: RunListQuery, at: number): Promise<Partial<Record<RunStatusFilter, number>>> {
+  async function fetchCounts(
+    target: RunListQuery,
+    at: number,
+    skipStatus?: RunStatusFilter,
+  ): Promise<Partial<Record<RunStatusFilter, number>>> {
     const entries = await Promise.all(
-      RUN_STATUS_FILTERS.map(async ({ value }) => {
+      RUN_STATUS_FILTERS.filter(({ value }) => value !== skipStatus).map(async ({ value }) => {
         const page = await listRunsPage({ ...runFilterFor(target, at, value), limit: 1 });
         return [value, page.total] as const;
       }),
@@ -122,13 +146,14 @@
     try {
       const [page, nextCounts] = await Promise.all([
         listRunsPage({ ...runFilterFor(target, at), limit: PAGE_SIZE }),
-        fetchCounts(target, at),
+        fetchCounts(target, at, target.status),
       ]);
       if (version !== listVersion) return;
       runs = page.runs;
       total = page.total;
-      counts = nextCounts;
+      counts = { ...nextCounts, [target.status]: page.total };
       countsAt = at;
+      refreshedAt = at;
       now = at;
       newerAvailable = false;
       if (!runs.some((run) => run.runId === selectedId)) select(runs[0]);
@@ -143,21 +168,22 @@
    * 定时刷新：只重取第一页列表（1 个请求）；计数到期才重算。
    * 用户已经加载了更多页时不替换列表，否则会丢掉已加载的内容，只提示有新运行。
    */
-  async function refresh(): Promise<void> {
-    if (loading || loadingMore || document.hidden) return;
+  async function refresh(countsInterval = COUNTS_REFRESH_MS): Promise<void> {
+    if (document.hidden || loading || loadingMore) return;
+    refreshedAt = Date.now();
     const version = listVersion;
     const target = query;
     const at = Date.now();
     const paged = runs.length > PAGE_SIZE;
-    const countsDue = at - countsAt >= COUNTS_REFRESH_MS;
+    const countsDue = at - countsAt >= countsInterval;
     try {
       const [page, nextCounts] = await Promise.all([
         listRunsPage({ ...runFilterFor(target, at), limit: paged ? 1 : PAGE_SIZE }),
-        countsDue ? fetchCounts(target, at) : Promise.resolve(null),
+        countsDue ? fetchCounts(target, at, target.status) : Promise.resolve(null),
       ]);
       if (version !== listVersion) return;
       if (nextCounts) {
-        counts = nextCounts;
+        counts = { ...nextCounts, [target.status]: page.total };
         countsAt = at;
       }
       if (paged) {
@@ -168,7 +194,12 @@
       total = page.total;
       now = at;
       const current = runs.find((run) => run.runId === selectedId);
-      if (current?.status === RunStatus.RUNNING || current?.status === RunStatus.PENDING)
+      if (current && wide && activityFeed) openActivityFeed(current);
+      if (
+        current &&
+        (isActiveRunStatus(current.status) ||
+          (detail?.summary?.runId === current.runId && detail.summary.status !== current.status))
+      )
         void refreshLiveInspector(current);
     } catch {
       // 刷新失败不打断当前浏览，下次定时刷新再试。
@@ -201,7 +232,7 @@
     inspectorVersion += 1;
     if (!run || !wide) {
       detail = null;
-      activities = [];
+      closeActivityFeed();
       history = [];
       inspectorLoading = false;
       return;
@@ -213,32 +244,46 @@
   async function loadInspector(run: RunSummary): Promise<void> {
     const version = ++inspectorVersion;
     inspectorLoading = true;
-    if (detail?.summary?.runId !== run.runId) {
-      detail = null;
-      activities = [];
-    }
-    const [detailResult, eventsResult, historyResult] = await Promise.allSettled([
+    if (detail?.summary?.runId !== run.runId) detail = null;
+    openActivityFeed(run);
+    const [detailResult, historyResult] = await Promise.allSettled([
       getRun(run.runId),
-      listRunEventsTail(run.runId, INSPECTOR_EVENTS),
       listRunsPage({ projectId: run.projectId, agentName: run.agentName, limit: 24 }),
     ]);
     if (version !== inspectorVersion) return;
     detail = detailResult.status === 'fulfilled' ? detailResult.value : null;
-    activities = eventsResult.status === 'fulfilled' ? runActivities(eventsResult.value) : [];
     history = historyResult.status === 'fulfilled' ? historyResult.value.runs : [];
     inspectorLoading = false;
   }
 
-  /** 选中的运行还在跑时，随定时刷新更新详情和最后的活动；最近运行点阵不变，不重取。 */
+  /** 选中的运行还在跑时，随定时刷新更新详情；活动由跟随中的日志更新。 */
   async function refreshLiveInspector(run: RunSummary): Promise<void> {
     const version = inspectorVersion;
-    const [detailResult, eventsResult] = await Promise.allSettled([
-      getRun(run.runId),
-      listRunEventsTail(run.runId, INSPECTOR_EVENTS),
-    ]);
-    if (version !== inspectorVersion) return;
-    if (detailResult.status === 'fulfilled') detail = detailResult.value;
-    if (eventsResult.status === 'fulfilled') activities = runActivities(eventsResult.value);
+    try {
+      const next = await getRun(run.runId);
+      if (version === inspectorVersion) detail = next;
+    } catch {
+      // 下次定时刷新再试。
+    }
+  }
+
+  function openActivityFeed(run: RunSummary): void {
+    if (activityFeed?.runId === run.runId && activityStatus === run.status) return;
+    if (activityFeed?.runId !== run.runId) {
+      closeActivityFeed();
+      activityFeed = new RunActivityFeed(run.runId, run.projectId, INSPECTOR_EVENTS);
+    }
+    activityStatus = run.status;
+    void activityFeed?.start(isActiveRunStatus(run.status), {
+      finalSeq: run.logSummary?.lastSeq,
+      hasLogSummary: Boolean(run.logSummary),
+    });
+  }
+
+  function closeActivityFeed(): void {
+    activityFeed?.stop();
+    activityFeed = null;
+    activityStatus = undefined;
   }
 
   function choose(run: RunSummary): void {
@@ -331,6 +376,7 @@
         <span class="hidden xl:inline"
           ><kbd class="rounded border border-input px-1 font-mono">↵</kbd> {t('打开详情')}</span
         >
+        <LiveStatusPill showPolling />
         <span class="ml-auto tabular-nums">{t('显示 {shown} / {total}', { shown: runs.length, total })}</span>
       </footer>
     </section>
@@ -340,9 +386,9 @@
         <RunInspector
           run={selected}
           {detail}
-          {activities}
+          activities={activitiesWithOutcome(activityFeed, selected)}
           {history}
-          loading={inspectorLoading}
+          loading={inspectorLoading || (activityFeed !== null && !activityFeed.loaded)}
           onOpen={() => open(selected)}
           onTerminal={() => navigate(`/runs/${selected.runId}/terminal`)}
           onStop={selected.status === RunStatus.RUNNING ? () => stop(selected) : undefined}

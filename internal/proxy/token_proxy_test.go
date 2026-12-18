@@ -69,3 +69,37 @@ func TestTokenDaemonUsesH2COnlyForAttachProcedures(t *testing.T) {
 		})
 	}
 }
+
+func TestProxiesRefuseEventSubscriptions(t *testing.T) {
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer upstream.Close()
+	target, err := url.Parse(upstream.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, handler := range map[string]http.Handler{
+		"browser": NewBackendProxy(target),
+		"token":   NewTokenBackendProxy(target),
+	} {
+		for _, test := range []struct {
+			path string
+			want int
+		}{
+			{"/agentcompose.v2.EventService/WatchEvents", http.StatusForbidden},
+			{"/agentcompose.v2.EventService/./WatchEvents", http.StatusForbidden},
+			{"/agentcompose.v2.EventService%2FWatchEvents", http.StatusForbidden},
+			{"/agentcompose.v2.EventService/GetEventStreamCapabilities", http.StatusNoContent},
+		} {
+			t.Run(name+" "+test.path, func(t *testing.T) {
+				request := httptest.NewRequest(http.MethodPost, test.path, nil)
+				response := httptest.NewRecorder()
+				handler.ServeHTTP(response, request)
+				if response.Code != test.want {
+					t.Fatalf("status = %d, want %d", response.Code, test.want)
+				}
+			})
+		}
+	}
+}

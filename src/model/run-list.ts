@@ -1,5 +1,5 @@
 // 运行列表的领域逻辑：筛选条件与 URL 互转、时间窗口、按天分组、行展示字段。
-// 只使用 RunSummary / RunEvent 的结构化字段，不解析日志或错误文本。
+// 只使用 RunSummary 的结构化字段，不解析日志或错误文本。
 import {
   RunEventKind,
   RunSource,
@@ -120,6 +120,29 @@ export function runState(status: RunStatus): RunState {
   return 'pending';
 }
 
+export function isActiveRunStatus(status: RunStatus | undefined): boolean {
+  return status === RunStatus.PENDING || status === RunStatus.RUNNING;
+}
+
+/**
+ * 将 sandbox 的运行列表转为时间正序并截取最近 limit 条；
+ * 若更早的运行仍处于活跃态（RUNNING / PENDING），一并保留在前面以免漏掉正在执行的任务。
+ */
+export function selectVisibleSandboxRuns(
+  runs: readonly RunSummary[],
+  limit: number,
+): { chronological: RunSummary[]; visible: RunSummary[]; hiddenCount: number } {
+  const chronological = [...runs].reverse();
+  if (chronological.length <= limit) {
+    return { chronological, visible: chronological, hiddenCount: 0 };
+  }
+  const tail = chronological.slice(-limit);
+  const tailIds = new Set(tail.map((run) => run.runId));
+  const earlierActive = chronological.filter((run) => !tailIds.has(run.runId) && isActiveRunStatus(run.status));
+  const visible = earlierActive.length ? [...earlierActive, ...tail] : tail;
+  return { chronological, visible, hiddenCount: Math.max(0, chronological.length - visible.length) };
+}
+
 export const RUN_STATE_LABEL: Record<RunState, string> = {
   running: '运行中',
   success: '成功',
@@ -169,10 +192,23 @@ export function groupRunsByDay(runs: RunSummary[], now: number): RunDayGroup[] {
 export type RunActivity = {
   id: string;
   at: string;
-  kind: 'input' | 'reply' | 'tool' | 'status';
+  /** 跨度类活动（如 toolCall → toolResult）的结束时间。 */
+  endAt?: string;
+  /** 子智能体嵌套层级（来自 RunLogToolCall.parent_id），0 为顶层。 */
+  depth?: number;
+  /** 后端归一化的工具类别（execute、read、edit、search 等）。 */
+  toolKind?: string;
+  kind: 'input' | 'reply' | 'reasoning' | 'tool' | 'error' | 'status';
   text: string;
+  /** text 是界面自带的中文文案，展示时需要翻译；来自后端的文本不翻译。 */
+  translate?: boolean;
+  /** 展开后显示的内容，如工具的入参/输出或被截断的长文本。 */
+  detail?: string;
+  /** 工具调用已发出但尚未收到结果。 */
+  pending?: boolean;
   failed: boolean;
-  exitCode: number;
+  /** 后端报告了退出码时才有。 */
+  exitCode?: number;
 };
 
 const ACTIVITY_KIND: Partial<Record<RunEventKind, RunActivity['kind']>> = {
@@ -185,11 +221,13 @@ const ACTIVITY_KIND: Partial<Record<RunEventKind, RunActivity['kind']>> = {
 export const RUN_ACTIVITY_LABEL: Record<RunActivity['kind'], string> = {
   input: '输入',
   reply: '回复',
+  reasoning: '推理',
   tool: '工具',
+  error: '错误',
   status: '状态',
 };
 
-/** RunEvent → 活动行。失败只看 exit_code，不看文本。 */
+/** 没有结构化日志的旧运行或老 daemon 降级：RunEvent → 活动行。失败只看 exit_code，不看文本。 */
 export function runActivities(events: RunEvent[]): RunActivity[] {
   return events.map((event) => ({
     id: event.id,
