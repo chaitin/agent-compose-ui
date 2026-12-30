@@ -490,6 +490,7 @@ func TestNormalizeDaemonProjectSpecAddsMissingRuntimeConfigs(t *testing.T) {
 		{runtime: "docker"},
 		{runtime: "boxlite"},
 		{runtime: "microsandbox"},
+		{runtime: "k8s"},
 	}
 
 	for _, test := range tests {
@@ -510,6 +511,33 @@ func TestNormalizeDaemonProjectSpecAddsMissingRuntimeConfigs(t *testing.T) {
 				t.Fatalf("driver = %#v", driver)
 			}
 		})
+	}
+}
+
+func TestProjectAgentDriverCanInheritAndPreserveExplicitConfig(t *testing.T) {
+	current := map[string]any{
+		"name":   "worker",
+		"driver": map[string]any{"name": "k8s", "k8s": map[string]any{"namespace": "workers"}},
+	}
+	for _, tc := range []struct {
+		name  string
+		patch map[string]any
+	}{
+		{name: "omitted", patch: map[string]any{}},
+		{name: "empty", patch: map[string]any{"driver": map[string]any{}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			agent := patchAgentSpec(current, tc.patch)
+			normalizeDaemonProjectSpec(map[string]any{"agents": []any{agent}})
+			if _, ok := agent["driver"]; ok {
+				t.Fatalf("inherited driver should be omitted: %#v", agent["driver"])
+			}
+		})
+	}
+	agent := patchAgentSpec(current, map[string]any{"driver": map[string]any{"name": "k8s"}})
+	normalizeDaemonProjectSpec(map[string]any{"agents": []any{agent}})
+	if got := objectValue(objectValue(agent["driver"])["k8s"])["namespace"]; got != "workers" {
+		t.Fatalf("driver namespace = %v", got)
 	}
 }
 

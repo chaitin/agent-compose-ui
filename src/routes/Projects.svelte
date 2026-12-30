@@ -68,7 +68,7 @@
     model: '',
     systemPrompt: '',
     image: '',
-    driver: 'docker',
+    driver: '',
     workspaceName: '',
     workspace: {},
     stoppedRuntimePolicy: 'remove',
@@ -271,7 +271,7 @@
       model: agent.model,
       systemPrompt: agent.systemPrompt,
       image: agent.image,
-      driver: stringValue(agent.driver.name) || 'docker',
+      driver: stringValue(agent.driver.name),
       workspaceName: stringValue(agent.workspace.name),
       workspace: { ...agent.workspace },
       stoppedRuntimePolicy: agent.stoppedRuntimePolicy || 'remove',
@@ -387,7 +387,7 @@
           projectId: project.projectId,
           agentName: agent.agentName,
           prompt: runPrompt.trim(),
-          driver: stringValue(agent.driver.name),
+          driver: stringValue(agent.driver.name) || undefined,
         },
         (started) => navigate(`/runs/${encodeURIComponent(started.runId)}`),
       );
@@ -400,12 +400,13 @@
   }
 
   function editableSpec(input: Draft): AgentEditableSpec {
+    const driver = input.driver.trim();
     return {
       provider: input.provider.trim(),
       model: input.model.trim(),
       systemPrompt: input.systemPrompt.trim(),
       image: input.image.trim(),
-      driver: input.driver.trim() ? { name: input.driver.trim() } : {},
+      driver: driver ? { name: driver } : undefined,
       env: input.env.map((item) => ({ ...item, name: item.name.trim() })).filter((item) => item.name),
       workspace: workspaceSpec(input),
       sandbox: { stoppedRuntimePolicy: input.stoppedRuntimePolicy },
@@ -450,7 +451,6 @@
       return t('当前项目已存在同名智能体');
     if (!input.displayName.trim()) return t('显示名称必填');
     if (!input.model.trim()) return t('模型必填');
-    if (!input.driver.trim()) return t('运行方式必填');
     const environmentError = validateAgentEnvironment(input.env);
     if (environmentError) return t(environmentError);
     return '';
@@ -695,7 +695,10 @@
               <h3 class="font-medium">{t('Sandbox')}</h3>
             </div>
             <label class="space-y-1"
-              ><span class="text-sm">{t('运行方式')}</span><Input bind:value={draft.driver} /></label
+              ><span class="text-sm">{t('运行方式')}</span><Input
+                bind:value={draft.driver}
+                placeholder={t('继承服务端默认运行方式')}
+              /></label
             >
             <label class="space-y-1"
               ><span class="text-sm">{t('Guest 镜像')}</span><Input
@@ -895,7 +898,7 @@
                     <dt class="text-muted-foreground">{t('模型服务 / 模型')}</dt>
                     <dd>{selectedAgent.provider} · {selectedAgent.model}</dd>
                     <dt class="text-muted-foreground">{t('运行时')}</dt>
-                    <dd>{stringValue(selectedAgent.driver.name)} · {selectedAgent.image || t('默认镜像')}</dd>
+                    <dd>{stringValue(selectedAgent.driver.name) || t('继承服务端默认运行方式')} · {selectedAgent.image || t('默认镜像')}</dd>
                     <dt class="text-muted-foreground">{t('工作目录')}</dt>
                     <dd>{stringValue(selectedAgent.workspace.name) || t('无')}</dd>
                     <dt class="text-muted-foreground">{t('停止后')}</dt>

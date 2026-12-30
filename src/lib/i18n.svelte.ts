@@ -316,7 +316,7 @@ const english: Record<string, string> = {
   '智能体 ID': 'Agent ID',
   运行智能体: 'Run agent',
   运行方式: 'Runtime type',
-  运行方式必填: 'Runtime type is required',
+  继承服务端默认运行方式: 'Inherit server default runtime',
   当前配置指纹: 'Current configuration fingerprint',
   候选配置指纹: 'Candidate configuration fingerprint',
   管理自动化与执行结果: 'Manage automations and run results',

@@ -700,11 +700,17 @@ func schedulerSpec(input map[string]any) map[string]any {
 func normalizeDaemonProjectSpec(spec map[string]any) {
 	for _, value := range arrayValue(spec["agents"]) {
 		agent := objectValue(value)
-		driver := objectValue(agent["driver"])
-		runtime := strings.ToLower(strings.TrimSpace(stringValue(driver["name"])))
-		if runtime == "docker" || runtime == "boxlite" || runtime == "microsandbox" {
-			if driver[runtime] == nil {
-				driver[runtime] = map[string]any{}
+		if driver, ok := agent["driver"].(map[string]any); ok {
+			if len(driver) == 0 {
+				delete(agent, "driver")
+			} else {
+				runtime := strings.ToLower(strings.TrimSpace(stringValue(driver["name"])))
+				switch runtime {
+				case "docker", "boxlite", "microsandbox", "k8s":
+					if driver[runtime] == nil {
+						driver[runtime] = map[string]any{}
+					}
+				}
 			}
 		}
 		normalizeSchedulerSpec(objectValue(agent["scheduler"]))
@@ -818,6 +824,14 @@ func patchAgentSpec(current, patch map[string]any) map[string]any {
 	result := cloneObject(current)
 	for key := range editableAgentFields {
 		if value, ok := patch[key]; ok {
+			if key == "driver" {
+				// The form only sends the name; preserve settings for the unchanged driver.
+				driver := objectValue(value)
+				name := stringValue(driver["name"])
+				if len(driver) == 1 && name != "" && name == stringValue(objectValue(current[key])["name"]) {
+					continue
+				}
+			}
 			result[key] = cloneValue(value)
 		} else {
 			delete(result, key)
